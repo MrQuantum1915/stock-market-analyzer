@@ -1,26 +1,82 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg-canvas: #f6f7f9;
+  --bg-surface: #ffffff;
+  --bg-muted: #f0f2f5;
+  --bg-hover: #f4f5f7;
+  --border-subtle: #e2e5ea;
+  --border-strong: #c8ced8;
+  --text-primary: #111318;
+  --text-secondary: #4c5361;
+  --text-muted: #767f8e;
+  --accent: #1d4ed8;
+  --accent-fg: #ffffff;
+  --accent-bg: rgba(29, 78, 216, 0.08);
+  --sel-bg: #111318;
+  --sel-fg: #ffffff;
+  --sel-muted: #d1d5db;
+  --bull: #15803d;
+  --bull-bg: rgba(21, 128, 61, 0.09);
+  --bear: #dc2626;
+  --bear-bg: rgba(220, 38, 38, 0.09);
+  --chart-grid: #eef0f3;
+  --chart-crosshair: #9ca3af;
+  --font-geist-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-geist-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.dark {
+  --bg-canvas: #09090b;
+  --bg-surface: #111114;
+  --bg-muted: #1e1e24;
+  --bg-hover: #18181d;
+  --border-subtle: #27272f;
+  --border-strong: #3f3f4a;
+  --text-primary: #fafafa;
+  --text-secondary: #c4c4cc;
+  --text-muted: #8b8b96;
+  --accent: #ffffff;
+  --accent-fg: #09090b;
+  --accent-bg: rgba(255, 255, 255, 0.14);
+  --sel-bg: #ffffff;
+  --sel-fg: #09090b;
+  --sel-muted: #52525b;
+  --bull: #22c55e;
+  --bull-bg: rgba(34, 197, 94, 0.14);
+  --bear: #ef4444;
+  --bear-bg: rgba(239, 68, 68, 0.14);
+  --chart-grid: #1c1c22;
+  --chart-crosshair: #71717a;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-background: var(--bg-canvas);
+  --color-foreground: var(--text-primary);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html,
+body {
+  background: var(--bg-canvas);
+  color: var(--text-primary);
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 3px;
 }
