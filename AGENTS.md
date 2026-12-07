@@ -44,7 +44,7 @@ Before the final response, run one reporting pass. If candidates remain, run `np
 - **Routes**:
   - `/` (`app/page.tsx`): Suite launcher & active Bhavcopy session summary.
   - `/tools/bhavcopy` (`app/tools/bhavcopy/page.tsx`): Main Bhavcopy Analyser (`components/BhavcopyWorkspace.tsx`).
-  - `/api/sample-bhavcopy` (`app/api/sample-bhavcopy/route.ts`): Reads `PR041226` CSV/TXT files on demand (uses `/*turbopackIgnore: true*/` on `fs` calls; touches `request.url` for Cache Components).
+  - `/api/sample-bhavcopy` (`app/api/sample-bhavcopy/route.ts`): Reads `PR041226` CSV/TXT files on demand (uses `/*turbopackIgnore: true*/` on `fs` calls, `outputFileTracingIncludes` in `next.config.ts` for deployments, and touches `request.url` for Cache Components).
   - `/api/bhavcopy/fetch-range` (`app/api/bhavcopy/fetch-range/route.ts`): `POST` endpoint for auto-fetching a date range of NSE `PRddmmyy.zip` archives (in-flight lock + `1.5s` cooldown guard, max 60 calendar days per batch).
 - **Adding a New Tool**: Create `app/tools/<slug>/page.tsx`, register it in `lib/tools-registry.ts` (`SUITE_TOOLS`), and link it in `components/SuiteHeader.tsx` (`NAV_ITEMS`).
 

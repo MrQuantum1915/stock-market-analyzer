@@ -7,6 +7,9 @@ const nextConfig: NextConfig = {
   },
   cacheComponents: true,
   partialPrefetching: true,
+  outputFileTracingIncludes: {
+    "/api/sample-bhavcopy": ["./PR041226/**/*"],
+  },
   turbopack: {
     rules: {
       "*.css": {

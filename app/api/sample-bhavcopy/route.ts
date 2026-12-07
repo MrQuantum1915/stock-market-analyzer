@@ -7,6 +7,7 @@ export async function GET(request: Request) {
 
   const candidateDirs = [
     path.resolve(/*turbopackIgnore: true*/ process.cwd(), "PR041226"),
+    path.resolve(/*turbopackIgnore: true*/ process.cwd(), "stock-market-analyzer/PR041226"),
     path.resolve(/*turbopackIgnore: true*/ process.cwd(), "../PR041226"),
   ];
 
