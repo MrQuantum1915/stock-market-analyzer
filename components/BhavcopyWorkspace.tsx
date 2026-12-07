@@ -643,7 +643,7 @@ export function BhavcopyWorkspace({ initialTab = "chart" }: { initialTab?: Works
                                       </button>
                                       <div className="flex shrink-0 items-center gap-2">
                                         {needsMore ? (
-                                          <span className="rounded bg-amber-500/12 px-1.5 py-0.5 font-mono text-[0.6875rem] text-amber-700 dark:text-amber-300">
+                                          <span className="rounded bg-[var(--warn-bg)] px-1.5 py-0.5 font-mono text-[0.6875rem] text-[var(--warn)]">
                                             min {opt.minBars}{barUnit}
                                           </span>
                                         ) : (

@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
   --bg-canvas: #f6f7f9;
@@ -20,6 +21,9 @@
   --bull-bg: rgba(21, 128, 61, 0.09);
   --bear: #dc2626;
   --bear-bg: rgba(220, 38, 38, 0.09);
+  --warn: #92400e;
+  --warn-bg: rgba(217, 119, 6, 0.12);
+  --warn-border: rgba(180, 83, 9, 0.3);
   --chart-grid: #eef0f3;
   --chart-crosshair: #9ca3af;
   --font-geist-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -46,6 +50,9 @@
   --bull-bg: rgba(34, 197, 94, 0.14);
   --bear: #ef4444;
   --bear-bg: rgba(239, 68, 68, 0.14);
+  --warn: #fcd34d;
+  --warn-bg: rgba(245, 158, 11, 0.12);
+  --warn-border: rgba(245, 158, 11, 0.3);
   --chart-grid: #1c1c22;
   --chart-crosshair: #71717a;
 }

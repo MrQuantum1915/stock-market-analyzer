@@ -193,7 +193,7 @@ export const BUILTIN_INDICATORS: IndicatorDefinition[] = [
         id: "vwap",
         label: "VWAP",
         kind: "line",
-        colorLight: "#ca8a04",
+        colorLight: "#b45309",
         colorDark: "#facc15",
         lineStyle: "dotted",
         lineWidth: 2,

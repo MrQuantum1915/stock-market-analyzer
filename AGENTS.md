@@ -73,7 +73,7 @@ Before the final response, run one reporting pass. If candidates remain, run `np
   - `lib/chart-drawings/types.ts` & `lib/chart-drawings/primitive.ts`: Custom `ISeriesPrimitive` drawing engine (`trendline`, `ray`, `hline`, `rect`, `measure`, `fib`) rendered inside TradingView's canvas pass and persisted in `localStorage` (`mb-chart-drawings-v1`) keyed by `security.id` (Daily) or `${security.id}:${timeframe}` (Monthly/Yearly).
 - **UI, Theme & Styling Rules**:
   - Design tokens live in `app/globals.css`. Avoid blue accents/selection in Dark Mode: `.dark` uses crisp monochrome (`--sel-bg: #ffffff`, `--sel-fg: #09090b`, `--accent: #ffffff`); Light Mode uses `--sel-bg: #111318`, `--sel-fg: #ffffff`.
-  - Keep non-colliding chart overlay colors: `SMA 20` (`#2563eb`/`#60a5fa`), `SMA 50` (`#9333ea`/`#c084fc`), `EMA 9` (`#ea580c`/`#fb923c`), `EMA 21` (`#db2777`/`#f472b6`), `BB` (`#64748b`/`#9ca3af`), `VWAP` (`#ca8a04`/`#facc15`), and default drawings (`#111827`/`#ffffff`).
+  - Keep non-colliding chart overlay colors: `SMA 20` (`#2563eb`/`#60a5fa`), `SMA 50` (`#9333ea`/`#c084fc`), `EMA 9` (`#ea580c`/`#fb923c`), `EMA 21` (`#db2777`/`#f472b6`), `BB` (`#64748b`/`#9ca3af`), `VWAP` (`#b45309`/`#facc15`), and default drawings (`#111827`/`#ffffff`).
   - Use `components/SelectMenu.tsx` for dropdowns instead of native `<select>`, and `rem`-based Tailwind sizes so `uiScale` scales everything proportionally.
   - Offline/sandbox builds must not depend on `next/font/google` network fetches; system/CSS font variables are configured in `app/globals.css`.
 - **Automation Reference**:

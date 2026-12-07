@@ -342,7 +342,7 @@ export function CandlestickChart({
     ) {
       candleSeries.createPriceLine({
         price: security.vwap,
-        color: isDark ? "#facc15" : "#ca8a04",
+        color: isDark ? "#facc15" : "#b45309",
         lineWidth: 1,
         lineStyle: LineStyle.Dotted,
         axisLabelVisible: true,
@@ -799,7 +799,7 @@ export function CandlestickChart({
 
       {/* Honest Warning Banner when real data is insufficient for selected indicators */}
       {insufficientIndicators.length > 0 && (
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-800 dark:text-amber-300">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--warn-border)] bg-[var(--warn-bg)] px-3 py-1.5 text-xs text-[var(--warn)]">
           <div className="flex items-center gap-2">
             <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
             <span>
