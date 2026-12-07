@@ -1,0 +1,321 @@
+MARKET,SERIES,SYMBOL,SECURITY,PREVIOUS CLOSE PRICE,OPEN PRICE,HIGH PRICE,LOW PRICE,CLOSE PRICE,NET TRADED VALUE,NET TRADED QTY,TRADES,52 WEEK HIGH,52 WEEK LOW,UNDERLYING
+N,EQ,ABGSEC,BIRLASLAMC - ABGSEC,       114.32,       115.46,       115.46,       112.77,       114.25,                    13427.33,118,8,       118.00,       109.50,ADITYA BIRLA SUN LIFE CRISIL BROAD BASED GILT ETF
+N,EQ,ABSL10BANK,BIRLASLAMC - ABSL10BANK,       191.95,       192.25,       194.94,       191.37,       194.74,                  6996692.93,36470,51,       214.42,       150.00,BSE TOP 10 BANKS INDEX
+N,EQ,ABSLBANETF,BIRLASLAMC - ABSLBANETF,        64.78,        64.79,        66.00,        64.29,        65.90,                  4056233.09,61743,1761,        68.99,        50.97,NIFTY BANK
+N,EQ,ABSLLIQUID,BIRLASLAMC - ABSLLIQUID,       999.99,      1000.00,      1000.01,       999.99,      1000.00,                  1805009.11,1805,19,      1044.99,       975.00,ADITYA BIRLA SUN LIFE CRISIL OVERNIGHT FUND AI ETF
+N,EQ,ABSLMSCIN,BIRLASLAMC - ABSLMSCIN,        30.48,        30.68,        30.81,        30.62,        30.74,                    92094.28,2997,7,        35.34,        26.34,MSCI INDIA INDEX
+N,EQ,ABSLNN50ET,BIRLASLAMC - ABSLNN50ET,        77.41,        77.41,        77.70,        76.91,        77.49,                   487442.76,6297,155,        80.33,        63.02,NIFTY NEXT 50
+N,EQ,ABSLPSE,BIRLASLAMC-ABSLPSE,        10.01,         9.96,        10.20,         9.90,        10.05,                  4080831.82,408198,339,        11.60,         9.15,ADITYA BIRLA SUN LIFE NIFTY PSE ETF
+N,EQ,ALPHA,KOTAKMAMC - KOTAKALPHA,        52.53,        52.92,        52.92,        52.06,        52.47,                 23739549.89,453014,1942,        55.59,        42.00,NIFTY ALPHA 50 INDEX
+N,EQ,ALPHAETF,MIRAEAMC - ALPHAETF,        26.40,        27.06,        27.06,        26.15,        26.41,                  6282112.02,238212,781,        27.61,        21.80,MIRAE ASSET NIFTY 200 ALPHA 30 ETF
+N,EQ,ALPL30IETF,ICICIPRAMC - ICICIALPLV,        27.69,        27.69,        27.84,        27.58,        27.67,                 10202688.73,368554,1199,        29.17,        24.35,NIFTY ALPHA LOW-VOLATILITY 30 INDEX
+N,EQ,AONELIQUID,AONEAMC - AONELIQUID,      1088.88,      1089.39,      1089.41,      1089.37,      1089.40,                 62431779.40,57308,120,      1106.64,      1007.80,NIFTY 1D RATE INDEX
+N,EQ,AONENIFTY,AONEAMC - AONENIFTY,        10.60,        10.70,        10.70,        10.40,        10.61,                  3942428.80,371365,1024,        12.00,         8.50,NIFTY 50 INDEX
+N,EQ,AONETMMQ50,AONEAMC - AONETMMQ50,        10.40,        10.40,        10.45,        10.35,        10.39,                  1018395.89,98202,278,        10.87,         8.00,NIFTY TOTAL MARKET MOMENTUM QUALITY 50 TRI
+N,EQ,AONETOTAL,AONEAMC - AONETOTAL,        12.22,        12.22,        12.32,        12.18,        12.26,                  2411011.95,196688,899,        12.68,         9.60,NIFTY TOTAL MARKET INDEX
+N,EQ,AUTOBEES,NIPPONAMC - NETFAUTO,       290.57,       293.06,       293.06,       287.59,       289.30,                 40243725.58,139220,2203,       310.45,       242.50,NIFTY AUTO TRI
+N,EQ,AUTOIETF,ICICIPRAMC - ICICIAUTO,        29.07,        29.11,        29.32,        28.81,        28.91,                  7333089.47,252906,1835,        31.46,        24.20,NIFTY AUTO INDEX
+N,EQ,BANK10ADD,DSPAMC - BANK10ADD,        19.20,        19.27,        19.81,        19.04,        19.48,                145495771.91,7464040,808,        20.40,        12.08,BSE TOP 10 BANKS INDEX (TRI)
+N,EQ,BANK10BETF,BFAM - BANK10BETF,        23.53,        23.84,        24.11,        23.47,        23.84,                   312937.61,13069,119,        25.36,        19.33,BAJAJ FINSERV BSE TOP 10 BANKS ETF
+N,EQ,BANKADD,DSPAMC - DSPBANK,        64.60,        64.84,        66.00,        64.20,        65.90,                  1045731.95,15965,143,        66.60,        51.01,DSP NIFTY BANK ETF
+N,EQ,BANKBEES,NIP IND ETF BANK BEES,       653.88,       656.00,       666.86,       648.26,       665.97,                834084101.06,1261857,15732,       676.64,       515.98,NIFTY BANK
+N,EQ,BANKBETA,UTIAMC-BANKBETA,        65.18,        65.31,        66.72,        64.86,        66.52,                 16541006.84,250374,2096,        73.70,        51.30,NIFTY BANK
+N,EQ,BANKBETF,BFAM - BANKBETF,        64.34,        64.27,        65.60,        63.84,        65.42,                 41421597.90,644017,487,        67.60,        50.71,BAJAJ FINSERV NIFTY BANK ETF
+N,EQ,BANKCASE,ZERODHAAMC - BANKCASE,       117.31,       117.50,       119.55,       116.70,       118.00,                   628323.72,5320,28,       121.97,       102.00,BSE TOP 10 BANKS
+N,EQ,BANKETF,MIRAEAMC - BANKETF,       643.93,       643.25,       656.36,       639.00,       655.70,                 13682570.21,20960,383,       685.35,       507.01,MIRAE ASSET NIFTY BANK ETF
+N,EQ,BANKIETF,ICICIPRAMC - IPRU5008,        64.90,        65.34,        66.16,        64.34,        66.07,                 62970470.71,961291,3646,        67.45,        51.17,NIFTY BANK
+N,EQ,BANKNIFTY1,KOTAKMAMC-KOTAKBKETF,        65.52,        65.52,        66.86,        65.08,        66.71,                 44351025.55,668907,2118,       652.87,        51.71,NIFTY BANK
+N,EQ,BANKPSU,MIRAEAMC - BANKPSU,        94.68,        95.15,        97.05,        94.25,        96.82,                 76336551.83,792752,629,       100.62,        73.15,NIFTY PSU BANK TOTAL RETURN INDEX
+N,EQ,BBETF0432,EDELAMC - BBETF0432,      1344.01,      1337.29,      1344.00,      1337.29,      1343.90,                  1672181.55,1246,28,      1378.00,      1291.01,NIFTY BHARAT BOND INDEX - APRIL 2032
+N,EQ,BBNPNBETF,BARODABNP - BBNPNBETF,        63.91,        63.78,        64.71,        63.50,        64.57,                    13472.45,210,21,        65.99,        50.03,BARODA BNP PARIBAS NIFTY BANK ETF
+N,EQ,BFSI,MIRAEAMC - MAFSETF,        29.68,        29.69,        30.12,        29.45,        29.97,                 20969240.51,698693,671,        30.85,        24.03,NIFTY FINANCIAL SERVICES INDEX
+N,EQ,BIRLATOTAL,BIRLASLAMC - BIRLATOTAL,        11.04,        11.10,        11.23,        10.93,        10.99,                   232414.51,21077,94,        11.50,         9.83,BSE TOTAL MARKET
+N,EQ,BNKETFAXIS,AXISAMC-BNKETFAXIS,       651.28,       651.20,       664.30,       646.90,       662.02,                  6634337.68,10108,56,       668.91,       512.51,NIFTY BANK
+N,EQ,BSE500IETF,ICICIPRAMC - ICICI500,        40.72,        40.72,        40.97,        40.50,        40.88,                  6392983.48,156703,1084,        42.50,        34.50,S&P BSE 500 INDEX
+N,EQ,BSLNIFTY,ADITYBIRLA SL NIF ETF-GR,        30.11,        29.35,        30.86,        29.35,        30.26,                 14948915.46,495558,4067,        33.00,        25.70,NIFTY 50
+N,EQ,BSLSENETFG,BIRLASLAMC - BSLSENETFG,        84.21,        84.63,        85.00,        83.95,        84.65,                   351985.64,4170,72,        87.82,        70.32,BSE SENSEX INDEX
+N,EQ,CASHIETF,ICICIPRAMC - CASHIETF,      1091.76,      1089.41,      1092.31,      1089.41,      1092.30,                103934964.02,95153,157,      1113.13,      1036.35,BSE LIQUID RATE INDEX
+N,EQ,CEMNTGROWW,GROWWAMC - CEMNTGROWW,        14.26,        14.33,        14.33,        14.00,        14.10,                  1353239.24,95973,6514,        16.27,        13.13,NIFTY CEMENTS INDEX TRI
+N,EQ,CHEMICAL,KOTAKMAMC - CHEMICAL,        29.37,        29.39,        29.67,        29.10,        29.24,                  8039752.57,274223,864,        31.80,        24.50,NIFTY CHEMICALS INDEX (TRI)
+N,EQ,COMMOIETF,ICICIPRAMC - ICICICOMMO,        95.35,        95.73,        95.73,        94.47,        95.17,                  4233481.70,44601,2212,       110.56,        88.67,ICICI PRUDENTIAL NIFTY COMMODITIES ETF
+N,EQ,CONS,KOTAKMAMC - KOTAKCONS,        12.55,        12.65,        12.66,        12.54,        12.58,                   209726.55,16661,109,       129.30,        10.20,KOTAK NIFTY INDIA CONSUMPTION ETF
+N,EQ,CONSUMAXIS,AXISAMC-CONSUMAXIS,       125.71,       126.97,       126.97,       125.39,       125.99,                   114895.24,914,18,       129.30,       105.02,NIFTY INDIA CONSUMPTION INDEX
+N,EQ,CONSUMBEES,NIP IND ETF CONSUMPTION,       136.09,       136.24,       137.20,       135.51,       136.05,                  6693935.53,49132,700,       140.28,       114.00,NIFTY INDIA CONSUMPTION TRI
+N,EQ,CONSUMER,MIRAEAMC - CONSUMER,        12.25,        12.26,        12.36,        12.15,        12.26,                  1424818.14,116574,357,        12.74,         9.69,NIFTY INDIA NEW AGECONSUMPTION
+N,EQ,CONSUMIETF,ICICIPRAMC - ICICICONSU,       126.49,       126.85,       127.82,       126.27,       126.72,                  1404332.32,11074,201,       141.27,        94.65,NIFTY INDIA CONSUMPTION INDEX
+N,EQ,CPSEETF,CPSE ETF,        92.55,        91.10,        93.38,        91.10,        91.99,                 38057627.13,413123,5207,       112.00,        84.10,CPSE ETF
+N,EQ,DEFENCE,MIRAEAMC - DEFENCE,        81.60,        82.25,        82.25,        80.67,        81.24,                 14817124.98,182119,1012,        85.60,        58.91,BSE INDIA DEFENCE
+N,EQ,DIVIDEND,MIRAEAMC - DIVIDEND,        35.09,        35.26,        35.30,        35.00,        35.30,                   131060.66,3733,36,        38.03,        30.89,BSE 500 DIVIDEND LEADERS
+N,EQ,DIVOPPBEES,NIP IND ETF DIV OPP,        77.89,        78.69,        78.99,        77.28,        77.98,                  9724234.53,124335,712,        87.09,        70.43,NIFTY DIVIDEND OPPORTUNITIES 50 TRI
+N,EQ,EBANK10,EDELAMC - EBANK10,        19.08,        18.88,        19.87,        18.22,        19.12,                   740256.83,38488,232,        20.20,        15.63,BSE TOP 10 BANK TOTAL RETURN INDEX
+N,EQ,EBANKNIFTY,EDELAMC - EBANKNIFTY,        63.68,        63.53,        64.87,        63.50,        64.69,                   203908.42,3202,28,        69.39,        50.05,EDELWEISS NIFTY BANK ETF
+N,EQ,EBBETF0430,EDELAMC - EBBETF0430,      1611.05,      1616.90,      1616.90,      1608.04,      1610.24,                 35217986.07,21872,293,      1646.18,      1499.00,NIFTY BHARAT BOND
+N,EQ,EBBETF0431,EDELAMC - EBBETF0431,      1430.93,      1433.97,      1434.00,      1421.11,      1431.62,                  4776460.35,3348,139,      1469.00,      1372.83,NIFTY BHARAT BOND
+N,EQ,EBBETF0433,EDELAMC - EBBETF0433,      1303.05,      1304.77,      1304.77,      1302.00,      1303.23,                  2997984.06,2300,84,      1350.32,      1243.25,BHARAT BOND ETF-APRIL 2033
+N,EQ,ECAPINSURE,EDELAMC - ECAPINSURE,        24.79,        24.84,        25.15,        24.66,        24.75,                  2431536.37,97410,202,        25.88,        20.50,BSE CAPITAL MARKETS & INSURANCE TOTAL RETURN INDEX
+N,EQ,EENERGY,EDELAMC - EENERGY,        37.00,        36.84,        37.85,        36.70,        36.97,                   144520.98,3917,19,        39.00,        36.26,NIFTY ENERGY
+N,EQ,ELIQUID,EDELAMC - ELIQUID,      1060.26,      1060.99,      1060.99,      1060.76,      1060.77,                 12294275.91,11590,13,      1064.65,      1008.41,NIFTY 1D RATE INDEX (DEBT INDEX)
+N,EQ,ELM250,EDELAMC - ELM250,        16.76,        17.17,        17.17,        16.76,        16.81,                  4636513.88,274909,233,        18.50,        14.43,NIFTY LARGEMIDCAP 250 TRI
+N,EQ,ELMDIV,EDELAMC - ELMDIV,        37.85,        37.74,        38.01,        37.30,        37.33,                     3143.45,84,4,        39.48,        33.17,INDEX (BSE LARGEMID (60:40) STABLE DIVIDEND 50)
+N,EQ,EMETAL,EDELAMC - EMETAL,        11.95,        11.94,        11.99,        11.76,        11.98,                    60566.75,5108,43,        15.21,        11.39,NIFTY METAL TOTAL RETURN INDEX
+N,EQ,EMULTIMQ,EDELAMC - EMULTIMQ,        41.89,        41.44,        42.27,        41.42,        41.64,                  3088733.81,74004,177,        43.50,        36.25,NIFTY500 MULTICAP MOMENTUM QUALITY 50 TOTAL RETURN INDEX
+N,EQ,ENERGY,MIRAEAMC - ENERGY,        37.55,        37.57,        37.57,        37.18,        37.39,                  4671759.93,125238,1009,        42.82,        29.00,NIFTY ENERGY
+N,EQ,ENERGYAXIS,AXISAMC - ENERGYAXIS,        18.73,        18.73,        18.73,        18.49,        18.62,                    76384.33,4112,66,        19.99,        16.86,NIFTY ENERGY
+N,EQ,ENEXT50,EDELAMC - ENEXT50,        73.00,        73.00,        73.65,        72.19,        72.20,                    34558.44,474,10,        76.00,        64.66,NIFTY NEXT 50 TOTAL RETURN INDEX
+N,EQ,ENIFTY,EDELAMC - ENIFTY,        25.99,        25.34,        26.30,        25.34,        26.03,                   129331.27,4987,65,        27.99,        22.14,NIFTY 50 TRI
+N,EQ,EQUAL200,MIRAEAMC - EQUAL200,        13.76,        13.79,        13.79,        13.67,        13.78,                  1097304.36,79641,29,        14.60,        11.75,BSE 200 EQUAL WEIGHT
+N,EQ,EQUAL50,MIRAEAMC - EQUAL50,       342.48,       343.22,       343.72,       342.04,       342.97,                   158677.91,463,18,       348.00,       295.16,NIFTY50 EQUAL WEIGHT
+N,EQ,EQUAL50ADD,DSPAMC - DSPNEWETF,       352.52,       355.28,       356.00,       352.75,       354.95,                  1367970.38,3857,181,       361.00,       304.78,NIFTY 50 EQUAL WEIGHT INDEX
+N,EQ,ESENSEX,EDELAMC - ESENSEX,        84.15,        85.18,        85.18,        84.07,        85.17,                    13184.93,155,13,        88.00,        71.87,BSE SENSEX TRI
+N,EQ,ESG,MIRAEAMC - MAESGETF,        43.30,        43.31,        43.58,        43.10,        43.38,                   192026.68,4427,64,        45.06,        37.52,NIFTY100 ESG SECTOR LEADERS
+N,EQ,EVIETF,ICICIPRAMC - EVIETF,        32.29,        32.45,        32.45,        32.04,        32.23,                  3223572.56,100224,512,        36.00,        26.28,NIFTY EV & NEW AGE AUTOMOTIVE ETF
+N,EQ,EVINDIA,MIRAEAMC - EVINDIA,        32.29,        32.54,        32.54,        32.08,        32.30,                  1681019.91,52140,1058,        35.04,        26.20,NIFTY EV AND NEW AGE AUTOMOTIVE TOTAL RETURN INDEX
+N,EQ,FARBEES,NIPPONAMC - FARBEES,       132.34,       132.49,       135.17,       132.49,       132.49,                     3763.32,28,7,       136.97,       130.17,CRISIL-IBX FAR GILT
+N,EQ,FINIETF,ICICIPRAMC-ICICIFIN,        32.83,        32.91,        32.92,        32.47,        32.79,                  9923984.38,302760,1024,        34.56,        27.40,ICICI PRUDENTIAL NIFTY FINANCIAL SERVICES EX-BANK ETF
+N,EQ,FLEXIADD,DSPAMC - FLEXIADD,        10.21,        10.20,        10.29,        10.16,        10.24,                  1463560.47,142947,192,        11.11,         8.73,NIFTY500 FLEXICAP QUALITY 30 TRI
+N,EQ,FMCGADD,DSPAMC - FMCGADD,        48.97,        50.43,        50.49,        49.10,        49.89,                  3322608.05,67028,370,        51.09,        42.31,NIFTY FMCG INDEX (TRI)
+N,EQ,FMCGIETF,ICICIPRAMC - ICICIFMCG,        52.35,        53.40,        53.40,        52.37,        53.06,                 83698490.07,1580091,3291,        59.58,        44.72,NIFTY FMCG INDEX
+N,EQ,GILT10BETA,UTIAMC-GILT10BETA,        26.56,        26.70,        27.50,        26.10,        26.62,                    24368.64,905,21,        27.60,        25.10,UTI NIFTY 10 YR BENCHMARK G-SEC ETF
+N,EQ,GILT5BETA,UTIAMC-GILT5BETA,        66.73,        66.73,        66.80,        65.46,        66.57,                   584899.20,8792,17,        69.00,        63.02,UTI NIFTY 5 YR BENCHMARK G-SEC ETF
+N,EQ,GILT5YBEES,RELCAPAMC - NETFGILT5Y,        66.05,        66.05,        66.24,        65.72,        66.01,                 11768928.70,178273,505,        69.00,        62.00,NIFTY 5 YR BENCHMARK G-SEC INDEX
+N,EQ,GROWWCAPM,GROWWAMC - GROWWCAPM,        12.76,        13.07,        13.07,        12.63,        12.91,                  6470030.71,504098,4483,        13.27,         8.02,NIFTY CAPITAL MARKETS INDEX
+N,EQ,GROWWCHEM,GROWWAMC - GROWWCHEM,        29.13,        29.34,        29.51,        28.86,        29.16,                   820639.72,28109,2721,        31.74,        24.64,NIFTY CHEMICALS INDEX - TRI
+N,EQ,GROWWDEFNC,GROWWAMC - GROWWDEFNC,        97.23,        98.16,        98.17,        96.12,        97.03,                 28426324.09,293359,2886,       102.07,        71.78,NIFTY INDIA DEFENCE INDEX- TOTAL RETURN INDEX
+N,EQ,GROWWEV,GROWWAMC - GROWWEV,        32.18,        32.74,        32.74,        31.93,        32.20,                  3049072.08,94891,1354,        34.64,        26.20,NIFTY EV AND NEW AGE AUTOMOTIVE INDEX
+N,EQ,GROWWHOSPI,GROWWAMC - GROWWHOSPI,        53.88,        54.96,        54.96,        52.91,        53.37,                 17860163.33,334514,1788,        62.00,        42.90,BSE HOSPITALS INDEX
+N,EQ,GROWWLIQID,GROWWAMC - GROWWLIQID,       111.93,       114.17,       114.17,       111.98,       111.98,                 90383587.39,807088,314,       114.17,       105.79,NIFTY 1D RATE INDEX
+N,EQ,GROWWLOVOL,GROWWAMC - GROWWLOVOL,        10.65,        10.66,        10.77,        10.66,        10.72,                   399650.01,37180,287,        11.10,         9.39,NIFTY 500 LOW VOLATILITY 50 INDEX   TRI
+N,EQ,GROWWMC150,GROWWAMC - GROWWMC150,       226.58,       227.03,       228.64,       225.01,       225.71,                   443158.42,1961,992,       245.00,       193.60,NIFTY MIDCAP 150 INDEX - TRI
+N,EQ,GROWWMETAL,GROWWAMC - GROWWMETAL,        11.31,        11.31,        11.40,        11.18,        11.30,                  3010805.73,267382,1014,        13.45,        10.03,NIFTY METAL INDEX
+N,EQ,GROWWMOM50,GROWWAMC - GROWWMOM50,        11.02,        11.07,        11.09,        10.95,        11.04,                   972450.92,88165,488,        11.55,         9.12,NIFTY 500 MOMENTUM 50 INDEX- TOTAL RETURN INDEX
+N,EQ,GROWWN200,GROWWAMC - GROWWN200,        11.75,        11.89,        11.89,        11.74,        11.78,                   490674.63,41571,1252,        12.15,         9.91,NIFTY 200 INDEX- TOTAL RETURN INDEX
+N,EQ,GROWWNET,GROWWAMC - GROWWNET,        10.78,        10.83,        10.85,        10.60,        10.72,                  2929518.61,271516,996,        11.57,         7.93,INDEX
+N,EQ,GROWWNIFTY,GROWWAMC - GROWWNIFTY,        10.34,        10.44,        10.45,        10.27,        10.40,                 14484212.09,1393643,10477,        11.88,         8.89,NIFTY 50 INDEX - TRI
+N,EQ,GROWWNXT50,GROWWAMC - GROWWNXT50,        73.55,        73.01,        74.19,        73.01,        73.74,                   498353.90,6760,103,        76.79,        60.01,INDEX
+N,EQ,GROWWPOWER,GROWWAMC - GROWWPOWER,        10.87,        11.09,        11.09,        10.72,        10.75,                 21641121.30,2010282,5472,        13.20,         7.75,BSE POWER INDEX - TRI
+N,EQ,GROWWPSE,GROWWAMC - GROWWPSE,        97.22,        95.28,        99.62,        95.28,        98.67,                   182679.04,1883,30,       109.85,        88.50,NIFTY PSE INDEX - TRI
+N,EQ,GROWWPSUBK,GROWWAMC - GROWWPSUBK,        94.62,        94.21,        96.50,        93.76,        96.21,                  5218971.28,54653,1944,       100.18,        77.57,NIFTY PSU BANK INDEX - TRI
+N,EQ,GROWWRAIL,GROWWAMC - GROWWRAIL,        25.86,        26.15,        26.38,        25.48,        25.79,                 24663265.85,961237,5225,        36.75,        24.36,NIFTY INDIA RAILWAYS PSU INDEX
+N,EQ,GROWWRLTY,GROWWAMC - GROWWRLTY,        10.62,        10.60,        10.78,        10.34,        10.67,                  3116341.42,296570,6452,        11.20,         7.17,INDEX
+N,EQ,GROWWSC250,GROWWAMC - GROWWSC250,        10.42,        10.68,        10.68,        10.26,        10.34,                   840651.98,81060,3556,        10.97,         8.00,NIFTY SMALLCAP 250 INDEX - TRI
+N,EQ,GSEC10ADD,DSPAMC - GSEC10ADD,        26.63,        26.31,        26.66,        26.31,        26.66,                      527.95,20,2,        27.85,        24.32,NIFTY 10 YR BENCHMARK G-SEC
+N,EQ,GSEC10IETF,ICICIPRAMC - ICICI10GS,       262.46,       264.60,       264.60,       260.26,       260.26,                   451520.82,1734,10,       269.59,       252.23,ICICI PRUDENTIAL NIFTY 10 YR BENCHMARK G-SEC ETF
+N,EQ,GSEC10YEAR,MIRAEAMC - MAGS813ETF,        30.38,        30.52,        30.66,        30.42,        30.43,                     1219.58,40,13,        32.76,        28.39,MIRAE ASSET NIFTY 8-13 YR G-SEC ETF
+N,EQ,GSEC5IETF,ICICIPRAMC - ICICI5GSEC,        66.09,        65.46,        66.49,        65.46,        65.79,                    64091.89,970,66,        69.14,        63.20,NIFTY 5 YR BENCHMARK G-SEC INDEX
+N,EQ,HDFCBSE500,HDFCAMC - HDFCBSE500,        38.51,        38.93,        38.93,        38.43,        38.59,                  1239465.57,32034,207,        40.00,        32.65,HDFC S&P BSE 500 ETF
+N,EQ,HDFCGROWTH,HDFCAMC - HDFCGROWTH,       125.49,       127.04,       127.31,       126.00,       126.33,                 11849310.75,93693,173,       133.30,       107.10,HDFC NIFTY GROWTH SECTORS 15 ETF
+N,EQ,HDFCLIQUID,HDFCAMC - HDFCLIQUID,      1090.13,      1090.64,      1090.64,      1090.62,      1090.64,                  8943211.23,8200,48,      1094.45,      1009.91,HDFC NIFTY 1D RATE LIQUID ETF
+N,EQ,HDFCLOWVOL,HDFCAMC - HDFCLOWVOL,        21.11,        21.18,        21.29,        21.10,        21.19,                   362111.28,17102,63,        22.28,        18.35,HDFC NIFTY100 LOW VOLATILITY 30 ETF
+N,EQ,HDFCMID150,HDFCAMC - HDFCMID150,        23.01,        22.51,        23.13,        22.51,        23.06,                 11953708.11,519831,1255,        25.20,        19.42,HDFC NIFTY MIDCAP 150 ETF
+N,EQ,HDFCMOMENT,HDFCAMC - HDFCMOMENT,        30.79,        30.75,        30.80,        30.50,        30.72,                  5809738.45,189384,586,        32.84,        27.13,HDFC NIFTY200 MOMENTUM 30 ETF
+N,EQ,HDFCNEXT50,HDFCAMC - HDFCNEXT50,        75.12,        74.91,        75.18,        74.50,        75.08,                  3608651.80,48170,572,        78.07,        59.99,HDFC NIFTY NEXT 50 ETF
+N,EQ,HDFCNIF100,HDFCAMC - HDFCNIF100,        27.35,        28.03,        28.03,        26.97,        27.48,                  1366497.31,49656,259,        28.57,        23.31,HDFC NIFTY 100 ETF
+N,EQ,HDFCNIFBAN,HDFCAMC - HDFCNIFBAN,        65.18,        65.18,        66.38,        64.54,        66.15,                  8716930.94,132830,2291,        68.14,        51.20,NIFTY BANK
+N,EQ,HDFCNIFIT,HDFCAMC - HDFCNIFIT,        34.54,        34.99,        35.41,        34.98,        35.25,                 11920520.94,338667,1912,        42.30,        27.32,HDFC NIFTY IT ETF
+N,EQ,HDFCNIFTY,HDFCAMC - HDFCNIFTY,       289.62,       296.86,       296.86,       282.37,       290.78,                 25363640.74,87497,1119,       306.15,       244.82,NIFTY 50
+N,EQ,HDFCNIMEG,HDFCAMC - HDFCNIMEG,       118.11,       118.70,       118.70,       117.14,       118.62,                  5711933.09,48198,1297,       152.55,       113.86,NIFTY METAL INDEX TRI
+N,EQ,HDFCPSUBK,HDFCAMC HDFCPSUBK,        95.27,        97.65,        97.99,        94.51,        97.26,                 19791796.98,205387,817,       102.41,        77.60,HDFC NIFTY PSU BANK ETF
+N,EQ,HDFCPVTBAN,HDFCAMC - HDFCPVTBAN,        31.87,        32.02,        32.72,        31.76,        32.62,                 12704102.22,394657,1207,        32.95,        24.31,HDFC NIFTY PRIVATE BANK ETF
+N,EQ,HDFCQUAL,HDFCAMC - HDFCQUAL,        60.81,        61.32,        61.79,        60.98,        61.42,                   797390.16,13012,274,        61.95,        51.91,HDFC NIFTY100 QUALITY 30 ETF
+N,EQ,HDFCSENSEX,HDFCAMC - HDFCSENSEX,        94.85,        95.04,        95.75,        94.31,        95.29,                  5295445.18,55570,673,        98.48,        78.44,SENSEX
+N,EQ,HDFCSML250,HDFCAMC - HDFCSML250,       182.14,       183.00,       183.00,       180.35,       181.68,                270116182.24,1490274,15221,       189.83,       142.70,HDFC NIFTY SMALLCAP 250 ETF
+N,EQ,HDFCVALUE,HDFCAMC - HDFCVALUE,       133.98,       134.09,       135.57,       133.50,       134.81,                   554396.18,4106,79,       147.05,       115.75,HDFC NIFTY50 VALUE 20 ETF
+N,EQ,HEALTHADD,DSPAMC - HEALTHADD,        18.40,        17.94,        18.57,        17.94,        18.40,                  1234576.67,67027,167,       165.86,        15.21,DSP NIFTY HEALTHCARE ETF
+N,EQ,HEALTHAXIS,AXISAMC-HEALTHAXIS,       185.91,       187.77,       187.98,       184.78,       185.31,                   913534.05,4916,97,       190.00,       135.20,NIFTY HEALTHCARE INDEX
+N,EQ,HEALTHCARE,MIRAEAMC - HEALTHCARE,        23.84,        24.43,        24.43,        23.69,        23.83,                   905168.65,37984,249,        24.43,        17.18,NIFTY 500 HEALTHCARE INDEX
+N,EQ,HEALTHIETF,ICICIPRAMC - ICICIPHARM,       187.47,       188.50,       188.61,       186.59,       187.29,                 37197234.32,198059,1625,       188.61,       138.65,NIFTY HEALTHCARE INDEX
+N,EQ,HEALTHY,BIRLASLAMC - HEALTHY,        18.72,        19.18,        19.18,        18.69,        18.85,                 11872792.45,630999,1189,        19.18,        13.58,NIFTY HEALTHCARE TRI
+N,EQ,HFTSEINDIA,HDFCAMC - HFTSEINDIA,        33.41,        33.59,        33.70,        33.40,        33.54,                   100836.15,3006,24,        34.20,        29.72,FTSE INDIA EQUITY
+N,EQ,HNGSNGBEES,NIP IND ETF HANGSENG BEES,       445.12,       440.67,       449.58,       437.16,       439.55,                 22175943.19,50179,3671,       574.75,       411.65,HANG SENG INDEX
+N,EQ,HYBRIDETF,MIRAEAMC - HYBRIDETF,        10.00,        10.00,        10.00,         9.94,         9.97,                  2178042.95,218889,44,        11.99,         9.28,NIFTY200 MOMENTUM 30 PLUS 8-13 YR G-SEC 50:50 TOTAL RETURN INDEX
+N,EQ,ICICIB22,ICICIPRAMC - BHARATIWIN,       117.40,       117.98,       118.55,       116.96,       118.10,                 23615382.94,200477,2071,       131.00,       104.35,S&P BSE BHARAT 22 INDEX
+N,EQ,IDFNIFTYET,BANDHANAMC - IDFNIFTYET,       282.97,       283.37,       286.15,       280.61,       283.42,                   378383.81,1332,59,       340.80,       244.13,NIFTY 50
+N,EQ,INFRA,MIRAEAMC - INFRA,        11.89,        11.90,        11.90,        11.78,        11.85,                   586715.28,49557,149,        13.27,        10.14,NIFTY INDIA INFRASTRUCTURE & LOGISTICS
+N,EQ,INFRABEES,NIP IND ETF INFRA BEES,       977.41,       982.30,       982.30,       969.98,       977.55,                  5408705.18,5544,428,      1018.30,       871.35,NIFTY INFRA
+N,EQ,INFRAIETF,ICICIPRAMC - ICICIINFRA,        97.42,        97.90,        97.90,        96.65,        97.19,                 25600425.19,263362,2930,       101.00,        86.76,ICICI PRUDENTIAL NIFTY INFRASTRUCTURE ETF
+N,EQ,INSURADD,DSPAMC - INSURADD,        15.21,        15.15,        15.33,        15.15,        15.31,                   367322.52,24167,24,        16.07,        13.73,BSE INSURANCE INDEX
+N,EQ,INSUREIETF,ICICIPRAMC - INSUREIETF,        15.34,        15.21,        15.54,        15.19,        15.35,                 23767063.92,1553091,340,        16.81,        13.81,BSE INSURANCE INDEX
+N,EQ,INTERNET,MIRAEAMC - INTERNET,        14.60,        14.62,        14.85,        14.42,        14.61,                  3981573.80,273588,207,        15.80,        10.72,EQUITY INDEX
+N,EQ,IT,KOTAKMAMC - KOTAKIT,        35.96,        35.06,        36.83,        35.06,        36.53,                 24989139.60,684930,3999,        44.49,        28.54,NIFTY IT INDEX
+N,EQ,ITADD,DSPAMC - DSPIT,        34.30,        34.99,        35.18,        34.79,        34.97,                  5620694.20,160856,398,        41.92,        27.17,DSP NIFTY IT ETF
+N,EQ,ITAXIS,AXISAMC-ITAXIS,       356.27,       362.70,       365.25,       361.01,       363.41,                   760176.57,2093,37,       439.67,       230.70,NIFTY IT INDEX
+N,EQ,ITBEES,NIP IND ETF IT,        36.00,        35.64,        36.80,        35.64,        36.65,                369322848.12,10091250,12050,        44.27,        28.55,NIFTY IT TRI
+N,EQ,ITBETA,UTIAMC-ITBETA,       340.37,       346.17,       355.00,       345.33,       350.38,                 30550220.00,88295,84,       409.94,       270.68,UTI NIFTY IT ETF
+N,EQ,ITETF,MIRAEAMC - ITETF,        34.31,        34.74,        35.17,        34.13,        34.81,                 12775116.72,365992,597,        42.02,        27.22,MIRAE ASSET NIFTY IT ETF
+N,EQ,ITIETF,ICICIPRAMC - ICICITECH,        36.10,        36.56,        36.86,        36.43,        36.67,                 16544137.34,451467,1365,        44.30,        28.54,NIFTY IT INDEX
+N,EQ,IVZBANKNF,RELIGARAMC - IVZBANKNF,        63.23,        63.95,        63.95,        63.95,        63.95,                     3197.50,50,1,        66.12,        53.23,NIFTY BANK TRI
+N,EQ,IVZINNIFTY,INVESCO INDIA NIFTY ETF,       293.80,       293.16,       297.07,       293.16,       295.01,                 10822314.80,36774,46,      3150.00,       250.71,NIFTY 50
+N,EQ,IVZSENSEX,RELIGARAMC - IVZSENSEX,        83.50,        83.61,        84.23,        83.61,        83.65,                     9093.69,108,5,        85.40,        70.06,BSE SENSEX TRI
+N,EQ,JUNIORBEES,NIP IND ETF JUNIOR BEES,       792.71,       796.90,       796.91,       788.21,       794.12,                610181140.47,768602,8194,       823.97,       632.34,NIPPON INDIA ETF NIFTY NEXT 50 JUNIOR BEES
+N,EQ,LARGEMID50,MIRAEAMC - LARGEMID50,        37.62,        37.80,        37.93,        37.75,        37.81,                    68545.73,1813,20,        38.46,        32.93,BSE LARGEMID (60:40) STABLE DIVIDEND 50 TRI (TOTAL RETURN INDEX)
+N,EQ,LICNETFGSC,LICNAMC - LICNMFET,        29.22,        28.93,        29.50,        28.93,        29.13,                   573954.98,19780,110,        30.53,        27.80,NIFTY 8-13 YR GSEC
+N,EQ,LICNETFN50,LICNAMC - LICNFENGP,       287.30,       288.80,       289.75,       287.70,       288.15,                    50734.88,176,14,       295.00,       247.43,NIFTY 50
+N,EQ,LICNETFSEN,LICNAMC - LICNFESGP,      1006.99,       969.97,       976.70,       941.77,       962.71,                   224488.63,234,64,      1006.99,       791.33,SENSEX
+N,EQ,LICNFNHGP,LICNAMC - LICNFNHGP,       291.91,       292.23,       297.25,       290.00,       291.94,                  1071372.40,3676,34,       303.79,       248.02,NIFTY 100
+N,EQ,LICNMID100,LICNAMC - LICNMID100,        62.05,        62.53,        62.53,        61.84,        62.02,                   144626.73,2328,56,        66.40,        52.30,LIC MF NIFTY MIDCAP 100 ETF
+N,EQ,LIQGRWBEES,NIPPONAMC - LIQGRWBEES,      1067.21,      1067.22,      1067.73,      1067.22,      1067.71,                 69642496.73,65226,199,      1069.65,       995.55,LIQUID
+N,EQ,LIQUID,MIRAEAMC - LIQUID,       999.99,      1000.00,      1000.00,       999.99,       999.99,                131044772.13,131045,302,      1024.98,       974.99,MIRAE ASSET NIFTY 1D RATE LIQUID ETF
+N,EQ,LIQUID1,KOTAKMAMC - KOTAKLIQ,      1134.99,      1136.99,      1136.99,      1134.90,      1135.52,               1403725856.51,1236186,774,      1150.00,      1075.15,KOTAK NIFTY 1D RATE LIQUID ETF
+N,EQ,LIQUIDADD,DSPAMC - LIQUIDADD,      1157.53,      1158.03,      1158.07,      1158.03,      1158.05,                311235412.10,268756,776,      1175.19,      1102.48,DSP S&P BSE LIQUID RATE ETF
+N,EQ,LIQUIDBEES,NIP IND ETF LIQUID BEES,      1000.00,      1000.00,      1000.01,       999.99,      1000.00,               2992681697.37,2992682,6977,      1025.00,       969.99,GOVERNMENT SECURITIES
+N,EQ,LIQUIDBETA,UTIAMC - LIQUIDBETA,      1019.49,      1019.97,      1019.97,      1019.96,      1019.96,                    10199.61,10,2,      1022.44,       981.86,NIFTY 1D RATE INDEX
+N,EQ,LIQUIDBETF,BFAM - LIQUIDBETF,      1110.80,      1111.30,      1111.30,      1111.28,      1111.29,                100777572.22,90685,115,      1140.00,      1009.94,BAJAJ FINSERV NIFTY 1D RATE LIQUID ETF - GROWTH
+N,EQ,LIQUIDCASE,ZERODHAAMC - LIQUIDCASE,       117.21,       117.27,       117.29,       117.27,       117.28,               2920988354.28,24906483,11735,       118.11,       111.62,ZERODHA NIFTY 1D RATE LIQUID ETF
+N,EQ,LIQUIDETF,DSP LIQUID ETF,      1000.00,      1000.00,      1000.01,       999.99,      1000.00,                 85362989.52,85363,255,      1025.00,       995.00,NIFTY1D RATE INDEX
+N,EQ,LIQUIDIETF,ICICIPRAMC - ICICILIQ,       999.99,       999.99,      1000.01,       999.99,       999.99,                211883829.01,211884,239,      1041.19,       955.00,S&P BSE LIQUID RATE INDEX
+N,EQ,LIQUIDPLUS,MIRAEAMC - LIQUIDPLUS,      1115.74,      1115.85,      1116.29,      1115.85,      1116.28,                303109549.85,271535,633,      1127.08,      1059.36,NIFTY 1D RATE INDEX
+N,EQ,LIQUIDSBI,SBIAMC - LIQUIDSBI,      1000.00,       999.99,      1000.01,       999.99,      1000.00,                   945995.87,946,20,      1005.00,       970.23,SBI NIFTY 1D RATE ETF
+N,EQ,LIQUIDSHRI,SHRIRAM - LIQUIDSHRI,      1133.50,      1133.98,      1133.98,      1133.96,      1133.96,                  6443169.26,5682,32,      1135.00,      1081.66,SHRIRAM NIFTY 1D RATE LIQUID ETF
+N,EQ,LOWVOL,MIRAEAMC - MANV30F,       212.40,       212.34,       212.95,       212.05,       212.08,                   141317.84,666,8,       219.10,       174.78,MIRAE ASSET NIFTY 100 LOW VOLATILITY 30 ETF
+N,EQ,LOWVOL1,KOTAKMAMC - KOTAKLOVOL,        21.62,        21.62,        22.60,        21.62,        21.90,                 35905794.52,1647960,13718,        22.90,        18.77,KOTAK NIFTY 100 LOW VOL 30 ETF
+N,EQ,LOWVOLIETF,ICICI PR NIF LW VL 30 ETF,        22.67,        22.67,        22.91,        22.49,        22.72,                  6097348.46,268115,1709,        26.81,        19.84,NIFTY 100 LOW VOLATILITY 30 INDEX
+N,EQ,LTGILTBEES,NIP IND ETF LONGTERM GILT,        29.69,        29.70,        29.83,        29.52,        29.65,                 64591348.31,2183981,865,        30.61,        27.85,NIFTY 8-13 YR G-SEC INDEX
+N,EQ,LTGILTCASE,ZERODHAAMC - LTGILTCASE,        30.46,        31.07,        31.07,        30.17,        30.17,                  5190609.66,171878,237,        31.31,        28.75,NIFTY 8-13 YR G-SEC INDEX
+N,EQ,MAFANG,MIRAEAMC - MAFANG,       246.99,       246.99,       248.50,       242.70,       245.33,                169511825.23,690404,10678,       307.49,       149.74,NYSE FANG+ TOTAL RETURN INDEX
+N,EQ,MAHKTECH,MIRAEAMC - MAHKTECH,        20.66,        20.66,        20.83,        20.48,        20.50,                  6919788.64,335712,3405,        27.86,        20.00,HANG SENG TECH TOTAL RETURN INDEX
+N,EQ,MAKEINDIA,MIRAEAMC - MAMFGETF,       164.28,       167.57,       167.57,       162.86,       163.89,                  2537801.80,15508,364,       173.11,       140.12,NIFTY INDIA MANUFACTURING TOTAL RETURN INDEX
+N,EQ,MANUFGBEES,NIPPONAMC - MANUFGBEES,       162.83,       163.00,       163.00,       160.00,       161.96,                   940776.96,5824,162,       171.58,       138.60,NIFTY INDIA MANUFACTURING TRI
+N,EQ,MASPTOP50,MIRAEAMC - MASPTOP50,        92.99,        92.99,        93.92,        91.13,        92.86,                 15353833.72,164934,4035,       148.90,        65.00,S&P 500 TOP 50 TOTAL RETURN INDEX
+N,EQ,METAL,MIRAEAMC - METAL,        11.96,        11.94,        11.99,        11.83,        11.97,                 22819574.08,1915702,4766,        14.18,        10.01,NIFTY METAL TOTAL RETURN INDEX
+N,EQ,METALIETF,ICICIPRAMC - METALIETF,        11.90,        12.19,        12.19,        11.81,        11.94,                 46499511.33,3914541,7957,        14.17,        10.00,NIFTY METAL INDEX
+N,EQ,MID150,KOTAKMAMC - MID150,        23.05,        23.51,        23.51,        22.81,        23.10,                  1472831.69,63993,314,        24.95,        18.97,NIFTY MIDCAP 150 INDEX
+N,EQ,MID150BEES,NIP IND ETF MIDCAP 150,       235.30,       237.99,       237.99,       233.30,       235.74,                185166129.53,788883,6593,       247.15,       190.43,NIFTY MIDCAP 150 TRI
+N,EQ,MID150CASE,ZERODHAAMC - MID150CASE,        11.44,        11.21,        11.72,        11.21,        11.45,                 18806613.05,1646835,2648,        13.00,         9.63,ZERODHA NIFTY MIDCAP 150 ETF
+N,EQ,MIDBANKADD,DSPAMC - MIDBANKADD,        16.35,        16.27,        16.99,        16.10,        16.44,                   754956.88,46048,124,        18.22,        15.04,BSE MIDSMALL PRIVATE BANKS INDEX
+N,EQ,MIDCAP,KOTAKMAMC - KOTAKMID50,        18.32,        18.30,        18.55,        18.14,        18.39,                  3926951.00,215003,1415,       180.72,        15.01,NIFTY MIDCAP 50 INDEX
+N,EQ,MIDCAPADD,DSPAMC - MIDCAPADD,        22.78,        22.25,        22.79,        22.25,        22.75,                    95721.06,4228,51,        25.50,        19.27,NIFTY MIDCAP 150 INDEX
+N,EQ,MIDCAPBETA,UTIAMC-MIDCAPBETA,       228.87,       230.01,       230.24,       228.70,       230.00,                 99312390.18,433352,259,       250.00,       192.50,UTI NIFTY MIDCAP 150 EXCHANGE TRADED FUND (ETF)
+N,EQ,MIDCAPETF,MIRAEAMC - MAM150ETF,        23.27,        22.68,        23.70,        22.68,        23.23,                 45094063.00,1945838,5452,        24.57,        19.60,MIRAE ASSET MUTUAL FUND - MIRAE ASSET NIFTY MIDCAP 150 ETF
+N,EQ,MIDCAPIETF,ICICIPRAMC - ICICIM150,        23.46,        23.45,        23.59,        23.27,        23.47,                 16258459.01,694285,1845,        24.88,        19.89,NIFTY MIDCAP 150
+N,EQ,MIDQ50ADD,DSPAMC - DSPQ50ETF,        24.45,        25.06,        25.06,        24.01,        24.15,                  2054727.56,84991,3159,       256.45,        22.18,NIFTY MIDCAP 150 QUALITY 50 INDEX
+N,EQ,MIDSELIETF,ICICI PRUD MIDCAP SEL ETF,        19.61,        20.00,        20.00,        19.51,        19.74,                  6136147.75,312287,726,        20.39,        14.55,S&P BSE MIDCAP SELECT INDEX
+N,EQ,MIDSMALL,MIRAEAMC - MIDSMALL,        52.70,        52.61,        52.90,        52.25,        52.75,                 10303462.01,196068,1730,        53.19,        42.41,MIRAE ASSET NIFTY MIDSMALLCAP400 MOMENTUM QUALITY 100 ETF
+N,EQ,MNC,KOTAKMAMC - KOTAKMNC,        32.15,        32.24,        32.43,        32.08,        32.22,                   730586.03,22691,1112,        35.65,        27.83,KOTAK NIFTY MNC ETF
+N,EQ,MO10YGSEC,MOTILALAMC - MO10YGSEC,         9.99,        10.15,        10.15,        10.05,        10.05,                    11247.54,1109,5,        11.00,         9.59,NIFTY 10 YR BENCHMARK G-SEC
+N,EQ,MOALPHA50,MOTILALAMC - MOALPHA50,        54.59,        54.20,        54.84,        54.00,        54.00,                   136319.17,2503,41,        62.00,        42.10,NIFTY ALPHA 50 TOTAL RETURN INDEX
+N,EQ,MOBANK10,MOTILALAMC - MOBANK10,        19.42,        19.37,        19.52,        19.09,        19.49,                  2712140.92,139576,109,        20.91,        15.75,BSE TOP 10 BANKS TOTAL RETURN INDEX
+N,EQ,MOCAPITAL,MOTILALAMC - MOCAPITAL,        60.76,        61.76,        61.76,        60.25,        61.23,                 64922085.80,1066736,4497,        62.28,        42.17,NIFTY CAPITAL MARKET TOTAL RETURN INDEX
+N,EQ,MODEFENCE,MOTILALAMC - MODEFENCE,       106.92,       107.99,       107.99,       105.55,       105.97,                156269348.87,1470849,6983,       112.00,        77.80,NIFTY INDIA DEFENCE TOTAL RETURN INDEX
+N,EQ,MOENERGY,MOTILALAMC - MOENERGY,        37.45,        37.97,        37.98,        37.00,        37.29,                  3181122.02,85425,625,        43.00,        33.00,NIFTY ENERGY INDEX
+N,EQ,MOGROWTH,MOTILALAMC - MOGROWTH,        10.29,        10.50,        10.50,        10.11,        10.32,                   187986.87,18483,93,        11.00,        10.01,NIFTY500 GROWTH 50
+N,EQ,MOGSEC,MOTILALAMC - G5,        65.36,        65.73,        65.73,        65.08,        65.28,                   332270.34,5074,76,        67.45,        60.83,NIFTY 5 YR BENCHMARK G-SEC INDEX
+N,EQ,MOHEALTH,MOTILALAMC - MOHEALTH,        56.40,        55.00,        57.18,        55.00,        56.49,                  5103449.12,90502,671,        57.18,        40.79,MOTILAL OSWAL S&P BSE HEALTHCARE ETF
+N,EQ,MOINFRA,MOTILALAMC - MOINFRA,        57.60,        57.60,        57.71,        57.12,        57.69,                   252557.52,4405,44,        66.00,        52.50,BSE INDIA INFRASTRUCTURE TOTAL RETURN INDEX
+N,EQ,MOIPO,MOTILALAMC - MOIPO,        48.64,        48.64,        48.77,        48.31,        48.75,                   169315.07,3490,23,        51.07,        36.50,BSE SELECT IPO TOTAL RETURN INDEX
+N,EQ,MOLOWVOL,MOTILALAMC - MOLOWVOL,        36.49,        36.49,        36.78,        36.46,        36.55,                  1642726.14,44944,38,        43.07,        32.84,NIFTY MIDCAP 100 TRI
+N,EQ,MOM100,MOTILAL OS MIDCAP100 ETF,        66.99,        67.39,        67.40,        66.37,        67.09,                 17870981.18,267825,2357,        70.32,        56.15,NIFTY MIDCAP 100
+N,EQ,MOM30IETF,ICICIPRAMC - ICICIMOM30,        31.15,        31.10,        31.25,        30.80,        31.12,                 11281675.59,364033,1503,        32.90,        26.00,ICICI PRUDENTIAL NIFTY 200 MOMENTUM 30 ETF
+N,EQ,MOM50,MOTILAL OSWAL M50 ETF,       269.06,       269.06,       270.90,       267.00,       269.02,                  5234862.79,19452,132,       279.33,       221.55,NIFTY 50
+N,EQ,MOMENTUM,BIRLASLAMC - MOMENTUM,        30.97,        30.65,        31.00,        30.59,        30.98,                   691744.66,22498,145,        33.00,        27.05,ADITYA BIRLA SUN LIFE NIFTY 200 MOMENTUM 30 ETF
+N,EQ,MOMENTUM30,KOTAKMAMC - MOMENTUM30,        30.57,        30.40,        31.49,        30.26,        30.73,                 22114715.37,725758,4602,        34.29,        26.91,NIFTY 200 MOMENTUM 30 INDEX
+N,EQ,MOMENTUM50,MOTILALAMC - MOMENTUM50,        54.62,        54.62,        54.62,        54.12,        54.46,                 10487433.92,192788,1283,        55.97,        44.96,NIFTY 500 MOMENTUM 50 TOTAL RETURN INDEX
+N,EQ,MOMETAL,MOTILALAMC - MOMETAL,        11.82,        11.82,        11.88,        11.72,        11.88,                   354991.55,30167,73,        14.55,        11.40,NIFTY METAL INDEX
+N,EQ,MOMGF,MOTILALAMC - MOMGF,       161.29,       161.21,       161.21,       159.56,       160.73,                   767420.44,4766,19,       171.26,       137.90,NIFTY INDIA MANUFACTURING TOTAL RETURN INDEX
+N,EQ,MOMIDMTM,MOTILALAMC - MOMIDMTM,        64.65,        64.77,        64.80,        64.12,        64.60,                   921968.44,14296,162,        70.00,        54.78,NIFTY MIDCAP 150 MOMENTUM 50 TOTAL RETURN INDEX
+N,EQ,MOMMIDCAP,MIRAEAMC - MOMMIDCAP,        12.91,        12.91,        12.91,        12.76,        12.89,                  3303735.60,257275,440,        14.99,        10.80,BSE MIDCAP 150 MOMENTUM 30 TRI
+N,EQ,MOMNC,MOTILALAMC - MOMNC,        31.29,        31.36,        31.36,        31.09,        31.19,                   167609.44,5373,16,        35.80,        27.03,NIFTY MNC ETF TOTAL RETURN INDEX
+N,EQ,MOMOMENTUM,MOTILALAMC - MOMOMENTUM,        61.76,        60.76,        62.48,        60.76,        61.50,                  1112942.82,18081,312,        66.28,        54.32,NIFTY 200 MOMENTUM 30 TOTAL RETURN INDEX
+N,EQ,MON100,MOTILAL OS NASDAQ100 ETF,       298.72,       299.94,       299.94,       296.80,       297.99,                135428316.33,454258,14060,       354.90,       213.01,NASDAQ100
+N,EQ,MON50EQUAL,MOTILALAMC - MON50EQUAL,        34.37,        35.06,        35.06,        34.28,        34.78,                   110895.46,3214,36,        36.00,        29.43,NIFTY 50 EQUAL WEIGHT TOTAL RETURN INDEX
+N,EQ,MONEXT50,MOTILALAMC - MONEXT50,        73.46,        73.59,        73.69,        73.00,        73.30,                   584181.08,7968,59,        75.89,        59.43,NIFTY NEXT 50 TOTAL RETURN INDEX
+N,EQ,MONIFTY100,MOTILALAMC - MONIFTY100,        26.72,        26.72,        26.91,        26.62,        26.80,                    34270.77,1279,51,        27.35,        22.38,NIFTY 100 TOTAL RETURN INDEX
+N,EQ,MONIFTY500,MOTILALAMC - MONIFTY500,        24.56,        25.17,        25.17,        24.45,        24.59,                 17406569.91,707858,1128,        28.28,        20.75,MOTILAL OSWAL NIFTY 500 ETF
+N,EQ,MONQ50,MOTILALAMC - MONQ50,       225.62,       231.26,       231.26,       223.01,       224.74,                 21234569.38,94449,4267,       471.99,        92.01,NASDAQ Q-50 TOTAL RETURN INDEX
+N,EQ,MOOILGAS,MOTILALAMC - MOOILGAS,        11.16,        11.27,        11.34,        11.25,        11.33,                    21681.07,1917,45,        12.15,        10.07,NIFTY OIL & GAS ETF TOTAL RETURN INDEX
+N,EQ,MOPSE,MOTILALAMC - MOPSE,        98.35,        98.84,        98.84,        97.70,        97.78,                    39315.69,402,8,       114.70,        89.50,NIFTY PSE TOTAL RETURN INDEX
+N,EQ,MOPSUBANK,MOTILALAMC - MOPSUBANK,        94.46,        94.99,        95.78,        94.99,        95.42,                    43145.29,451,5,       101.99,        94.00,NIFTY PSU BANK
+N,EQ,MOPVTBANK,MOTILALAMC - MOPVTBANK,         9.93,         9.88,        10.12,         9.88,        10.11,                   111281.54,11073,53,        10.99,         9.79,NIFTY PRIVATE BANK
+N,EQ,MOQUALITY,MOTILALAMC - MOQUALITY,       198.44,       199.00,       200.28,       198.51,       199.30,                   902640.18,4529,25,       225.60,       176.15,MOTILAL OSWAL S&P BSE QUALITY ETF
+N,EQ,MOREALTY,MOTILALAMC - MOREALTY,        95.32,        95.32,        96.75,        92.69,        95.96,                 97963874.87,1032180,4289,        99.95,        64.00,MOTILAL OSWAL NIFTY REALTY ETF
+N,EQ,MOREIT,MOTILALAMC - MOREIT,         9.99,        10.17,        10.17,         9.89,        10.08,                   369842.33,37088,107,        10.90,         9.89,NIFTY REITS & REALTY
+N,EQ,MOSERVICE,MOTILALAMC - MOSERVICE,        33.33,        33.56,        33.61,        33.43,        33.49,                    56432.70,1683,22,        35.37,        28.30,NIFTY SERVICES SECTOR TOTAL RETURN INDEX
+N,EQ,MOSMALL250,MOTILALAMC - MOSMALL250,        18.09,        18.21,        18.21,        17.95,        18.05,                  8502620.62,471235,1688,        19.38,        14.22,MOTILAL OSWAL NIFTY SMALLCAP 250 ETF
+N,EQ,MOTOUR,MOTILALAMC - MOTOUR,        83.60,        85.27,        85.27,        83.17,        83.91,                   914372.27,10911,163,        90.43,        64.00,NIFTY INDIA TOURISM TOTAL RETURN INDEX
+N,EQ,MOVALUE,MOTILALAMC - MOVALUE,       112.04,       112.05,       113.68,       111.60,       113.22,                  9591561.54,85006,725,       128.77,       103.00,MOTILAL OSWAL S&P BSE ENHANCED VALUE ETF
+N,EQ,MSCI360,360ONEAMC - MSCI360,        10.50,        10.48,        10.57,        10.46,        10.54,                    18936.01,1804,13,        12.24,         9.09,MSCI INDIA INDEX
+N,EQ,MSCIADD,DSPAMC - MSCIADD,        30.75,        30.75,        30.90,        30.61,        30.69,                    25864.90,842,11,        33.82,        26.40,MSCI INDIA INDEX
+N,EQ,MSCIINDIA,KOTAKMAMC - MSCIINDIA,        31.03,        31.03,        31.18,        30.80,        31.10,                   210265.41,6773,138,        32.01,        26.00,MSCI INDIA INDEX
+N,EQ,MULTICAP,MIRAEAMC - MULTICAP,        17.05,        17.10,        17.12,        16.97,        17.10,                  3911395.93,229240,986,        17.63,        14.20,NIFTY500 MULTICAP 50:25:25 INDEX
+N,EQ,NETF,TATAAML - NETF,       278.94,       278.94,       281.11,       275.14,       280.03,                  1361636.36,4879,111,       292.90,       239.00,TATA NIFTY 50 EXCHANGE TRADED FUND
+N,EQ,NEXT30ADD,DSPAMC - NEXT30ADD,        42.86,        42.86,        43.75,        42.45,        42.61,                   236157.91,5552,55,        46.70,        36.98,BSE SENSEX NEXT 30 INDEX
+N,EQ,NEXT50,MIRAEAMC - MANXT50,       758.47,       758.00,       761.00,       753.90,       760.62,                 16295675.62,21477,616,       785.96,       617.00,NIFTY NEXT 50
+N,EQ,NEXT50ADD,DSPAMC - NEXT50ADD,        73.54,        73.90,        74.00,        73.40,        74.00,                   393333.50,5339,25,        81.00,        56.25,NIFTY NEXT 50 TRI
+N,EQ,NEXT50BETA,UTIAMC-NEXT50BETA,        78.82,        79.14,        79.55,        78.76,        79.42,                  2219960.83,28029,442,        82.51,        64.34,NIFTY NEXT 50
+N,EQ,NEXT50ETF,KOTAKMAMC - NEXT50ETF,        73.96,        75.44,        75.44,        73.59,        74.22,                   193077.89,2609,85,        78.00,        60.15,NIFTY NEXT 50 INDEX
+N,EQ,NEXT50IETF,ICICIPRAMC - ICICINXT50,        77.49,        79.42,        79.42,        76.99,        77.59,                 26281594.28,339331,4321,        80.38,        62.60,NIFTY NEXT 50
+N,EQ,NIF100BEES,NIP IND ETF NIFTY 100,       281.00,       281.01,       283.25,       279.61,       282.34,                  7715327.07,27380,617,       290.73,       240.00,NIFTY 100 TRI
+N,EQ,NIF100IETF,ICICI PRUD NIFTY 100 ETF,        29.50,        29.64,        29.81,        29.43,        29.67,                  1201683.89,40517,1171,        30.88,        23.00,NIFTY 100
+N,EQ,NIF500BETA,UTIAMC - NIF500BETA,        38.49,        38.20,        39.85,        38.20,        39.38,                  2043245.95,52697,42,        41.88,        34.06,NIFTY 500
+N,EQ,NIFTY1,KOTAK NIFTY ETF,       285.21,       287.48,       290.00,       282.31,       286.42,                 22791943.44,79715,2056,       295.80,       244.80,NIFTY 50
+N,EQ,NIFTY100EW,KOTAKMAMC - NIFTY100EW,        35.63,        35.99,        35.99,        35.20,        35.68,                   929186.14,26133,396,        41.41,        29.84,NIFTY 100 EQUAL WEIGHT INDEX
+N,EQ,NIFTYADD,DSPAMC - DSPNIFTY,       270.47,       272.65,       272.65,       269.34,       271.82,                  2482199.76,9141,179,       283.32,       232.64,NIFTY 50 INDEX
+N,EQ,NIFTYAXIS,AXISAMC-NIFTYAXIS,       284.49,       285.91,       285.97,       283.26,       285.61,                 31870393.03,111664,344,       296.38,       241.53,NIFTY 50
+N,EQ,NIFTYBEES,NIP IND ETF NIFTY BEES,       292.68,       291.55,       294.47,       290.63,       293.94,               1899896398.05,6477304,40705,       302.25,       251.70,NIFTY 50
+N,EQ,NIFTYBETA,UTIAMC-NIFTYBETA,       284.74,       284.62,       286.61,       283.23,       285.89,                  2829921.13,9912,516,       297.48,       244.90,NIFTY 50
+N,EQ,NIFTYBETF,BFAM - NIFTYBETF,       263.96,       268.55,       268.55,       263.43,       265.74,                  1515198.08,5717,116,       279.99,       227.01,BAJAJ FINSERV NIFTY 50 ETF
+N,EQ,NIFTYCASE,ZERODHAAMC - NIFTYCASE,        10.30,        10.34,        10.38,        10.24,        10.33,                 12181167.82,1179607,1929,        11.61,         8.84,NIFTY INDEX 50 INDEX
+N,EQ,NIFTYETF,MIRAEAMC - MAN50ETF,       278.93,       279.50,       281.19,       277.54,       280.63,                 45477774.52,162225,954,       289.05,       224.96,NIFTY 50
+N,EQ,NIFTYIETF,ICICI PRUD NIFTY ETF,       291.21,       292.99,       292.99,       289.16,       292.45,                108669562.82,372362,10170,       304.14,       247.70,NIFTY 50
+N,EQ,NIFTYJBLK,JIOBLACKROCKAMC-NIFTYJBLK,        13.12,        13.30,        13.30,        13.09,        13.20,                  1468105.62,111340,938,        14.03,         9.94,INDEX
+N,EQ,NIFTYQLITY,BIRLASLAMC - NIFTYQLITY,        20.98,        20.88,        21.21,        20.88,        21.13,                   825832.97,39084,140,        23.03,        18.95,ADITYA BIRLA SUN LIFE NIFTY 200 QUALITY 30 ETF
+N,EQ,NPBET,TATAAML - NPBET,       325.79,       324.40,       333.45,       324.04,       331.65,                   506926.23,1539,48,       334.90,       246.26,NIFTY PRIVATE BANK INDEX
+N,EQ,NV20,KOTAKMAMC - KTKNV20ETF,        14.85,        15.15,        15.15,        14.82,        14.98,                   836156.34,55873,210,       168.70,        12.62,NIFTY50 VALUE 20
+N,EQ,NV20BEES,NIP IND ETF ETF NV20,       148.78,       148.02,       150.30,       148.00,       149.97,                  2434468.25,16278,222,       160.00,       128.49,NIFTY50 VALUE20 TRI
+N,EQ,NV20IETF,ICICI PRUDENTIAL NV20 ETF,        14.45,        14.59,        14.65,        14.41,        14.58,                  6995423.83,481402,2055,        16.00,        12.50,NIFTY50 VALUE 20
+N,EQ,NXT100CASE,ZERODHAAMC - NXT100CASE,        10.79,        10.79,        10.85,        10.75,        10.84,                   217583.01,20122,91,        11.50,         9.61,NIFTY NEXT 100
+N,EQ,OILIETF,ICICIPRAMC - OILIETF,        11.43,        11.71,        11.71,        11.40,        11.46,                 10544016.84,920400,1485,        14.00,         9.80,NIFTY OIL & GAS INDEX
+N,EQ,PHARMABEES,NIPPONAMC - NETFPHARMA,        30.68,        31.20,        31.20,        30.58,        30.79,                116899297.86,3801621,9892,        31.20,        21.69,NIFTY PHARMA TRI
+N,EQ,PHARMAIETF,ICICIPRAMC - PHARMAIETF,        29.76,        30.28,        30.28,        29.70,        29.93,                  1453518.04,48615,242,        30.99,        26.04,NIFTY PHARMA
+N,EQ,POWERIETF,ICICIPRAMC - POWERIETF,        72.15,        72.15,        72.18,        71.00,        71.45,                  8721851.24,122265,245,        74.47,        70.12,BSE POWER INDEX
+N,EQ,PSUBANK,KOTAK PSU BANK,        93.73,        93.73,        96.64,        92.73,        96.00,                758231441.99,7965325,3652,      1010.00,        78.79,NIFTY PSU BANK
+N,EQ,PSUBANKADD,DSPAMC - DSPPSBKETF,        95.16,        95.54,        97.98,        94.52,        97.17,                272063075.10,2816850,845,       101.39,        78.90,DSP NIFTY PSU BANK ETF
+N,EQ,PSUBNKBEES,NIP IND ETF PSU BANK BEES,       105.01,       105.01,       107.56,       104.05,       107.39,                378343426.44,3561897,8501,       112.25,        86.70,NIFTY PSU BANK
+N,EQ,PSUBNKIETF,ICICIPRAMC - PSUBANKICI,        95.12,        95.76,        97.74,        94.68,        97.64,                 18652996.90,193239,1254,       104.00,        79.35,ICICI PRUDENTIAL NIFTY PSU BANK ETF
+N,EQ,PVTBANIETF,ICICIPRAMC - ICICIBANKP,        31.73,        31.68,        32.90,        31.52,        32.38,                763821913.48,23663189,3676,        33.25,        24.18,NIFTY PRIVATE BANK INDEX
+N,EQ,PVTBANK,KOTAKMAMC - PVTBANK,        31.47,        31.43,        32.16,        31.36,        31.85,                 40722190.98,1273487,1743,        32.90,        26.00,NIFTY PRIVATE BANK
+N,EQ,PVTBANKADD,DSPAMC - DSPPVBKETF,        31.89,        31.84,        35.07,        31.70,        32.97,                557030597.38,17094172,8549,        35.07,        24.02,DSP NIFTY PRIVATE BANK ETF
+N,EQ,PVTBKGROWW,GROWWAMC - PVTBKGROWW,        31.54,        32.17,        32.20,        31.36,        32.13,                   505698.83,15855,3735,        32.78,        25.45,NIFTY PRIVATE BANK INDEX - TRI
+N,EQ,QNIFTY,QUANTUM NIFTY 50 ETF,       282.93,       290.97,       290.97,       275.00,       283.67,                  1474605.75,5219,212,      2911.90,       243.20,NIFTY 50
+N,EQ,QUAL30IETF,ICICIPRAMC - ICICIQTY30,        20.85,        20.97,        21.05,        20.83,        20.87,                  1541524.40,73724,154,        23.00,        18.64,ICICI PRUDENTIAL NIFTY 200 QUALITY 30 ETF
+N,EQ,QUALITY30,KOTAKMAMC - QUALITY30,        20.48,        20.89,        21.20,        20.31,        20.38,                   559769.44,27356,94,        23.18,        18.09,NIFTY200 QUALITY 30 INDEX
+N,EQ,SBI10YGILT,SBIAMC-SBI10YGILT,       263.19,       263.19,       263.59,       260.91,       263.00,                  1049179.07,3991,36,       272.31,       250.95,NIFTY 10 YR BENCHMARK G-SEC INDEX
+N,EQ,SBIBANKNIF,SBI NIFTY BANK ETF,       648.61,       648.61,       661.59,       643.21,       660.29,                 51452033.99,78363,4519,       670.86,       512.00,NIFTY BANK
+N,EQ,SBICONS,SBIAMC-SBICONS,       125.95,       126.00,       127.43,       125.89,       126.45,                   226438.24,1792,63,       130.68,       100.00,NIFTY INDIA CONSUMPTION INDEX
+N,EQ,SBIDEFETF,SBIAMC - SBIDEFETF,        81.80,        83.84,        83.84,        80.67,        81.16,                122149239.55,1498407,506,        83.84,        72.15,BSE INDIA DEFENCE
+N,EQ,SBIEQLWT50,SBIAMC-SBIEQLWT50,        34.42,        34.88,        34.88,        34.08,        34.42,                   272029.82,7902,195,        36.40,        29.64,NIFTY50 EQUAL WEIGHT
+N,EQ,SBIIT,SBIAMC-SBIIT,       359.94,       360.70,       367.75,       360.70,       365.08,                  2363548.57,6469,399,       439.27,       285.00,NIFTY IT INDEX
+N,EQ,SBILIQETF,SBIAMC - SBILIQETF,      1067.80,      1063.00,      1070.00,      1062.47,      1068.28,                247194084.87,231397,87,      1087.09,       999.00,NIFTY 1D RATE INDEX
+N,EQ,SBIMID150,SBIAMC-SBIMID150,        22.69,        22.77,        23.19,        22.65,        23.01,                    82397.79,3623,93,        24.06,        19.81,NIFTY MIDCAP 150 INDEX
+N,EQ,SBIMIDMOM,SBIAMC - SBIMIDMOM,        63.74,        63.65,        64.89,        63.38,        64.05,                  1894467.13,29686,11732,        67.74,        53.86,NIFTY MIDCAP 150 MOMENTUM 50 INDEX
+N,EQ,SBINEXT50,SBI NIFTY NEXT 50 ETF,       785.29,       789.22,       792.09,       782.49,       787.60,                 13424703.66,17078,1864,       840.00,       636.01,NIFTY NEXT 50
+N,EQ,SBINIFTY50,SBI NIFTY 50 ETF,       276.67,       278.08,       278.15,       274.51,       277.85,                184695960.56,665913,14816,       287.33,       234.87,NIFTY 50
+N,EQ,SBIPSUBNK,SBIAMC-SBIPSUBNK,        54.60,        55.18,        56.15,        54.42,        56.01,                  3102847.85,55818,702,        58.72,        45.00,BSE PSU BANK INDEX TRI
+N,EQ,SBIPVTBNK,SBIAMC-SBIPVTBNK,       321.46,       321.46,       327.70,       319.24,       326.52,                  1242665.54,3814,260,       330.00,       244.18,NIFTY PRIVATE BANK INDEX
+N,EQ,SBIQUALITY,SBIAMC-SBIQUALITY,       219.29,       220.73,       222.00,       219.13,       220.49,                  8457952.04,38488,82,       247.28,       194.00,NIFTY 200 QUALITY 30 INDEX
+N,EQ,SBISMLETF,SBIAMC - SBISMLETF,        18.12,        18.12,        18.12,        17.87,        18.01,                   830202.11,46076,240,        19.00,        16.18,NIFTY SMALLCAP 250 INDEX
+N,EQ,SBIVALETF,SBIAMC - SBIVALETF,        14.48,        14.55,        15.09,        14.49,        14.61,                   676279.47,46300,43,        17.70,        13.33,NIFTY200 VALUE 30 INDEX
+N,EQ,SECLEDBETA,UTIAMC - SECLEDBETA,        15.34,        15.80,        15.80,        15.25,        15.31,                    16055.26,1049,26,        15.85,        13.51,BSE INDIA SECTOR LEADERS
+N,EQ,SELECTIPO,MIRAEAMC - SELECTIPO,        49.08,        49.50,        49.50,        48.14,        48.61,                  3363079.97,69330,247,        50.30,        37.80,BSE SELECT IPO INDEX
+N,EQ,SENSEXADD,DSPAMC - DSPSENXETF,        85.74,        86.25,        87.00,        86.11,        86.54,                    50600.48,585,30,        88.94,        73.27,DSP S&P BSE SENSEX ETF
+N,EQ,SENSEXAXIS,AXISAMC-SENSEXAXIS,        86.51,        87.28,        87.65,        85.88,        86.17,                  1541013.77,17847,58,        91.35,        73.43,AXIS S&P BSE SENSEX ETF
+N,EQ,SENSEXBETA,UTIAMC-SENSEXBETA,       927.74,       929.49,       933.90,       918.40,       928.93,                  1711769.41,1843,77,       952.91,       785.00,SENSEX
+N,EQ,SENSEXETF,MIRAEAMC - SENSEXETF,        86.18,        86.40,        86.95,        85.75,        86.64,                  3353512.67,38754,351,        89.26,        72.44,MIRAE ASSET S&P BSE SENSEX ETF
+N,EQ,SENSEXIETF,ICICI PRUD SENSEX ETF,       959.92,       962.04,       970.00,       956.20,       966.62,                  6747514.76,6991,541,       991.89,       731.00,SENSEX
+N,EQ,SHARIABEES,NIP IND ETF SHARIAH BEES,       476.31,       481.07,       481.37,       476.55,       479.46,                  2118663.73,4420,367,       534.61,       413.49,SHARIAH
+N,EQ,SMALL250,MIRAEAMC - SMALL250,        18.11,        18.39,        18.39,        17.96,        18.06,                  6006629.12,333357,617,        19.95,        14.16,NIFTY SMALLCAP 250
+N,EQ,SMALLADD,DSPAMC - SMALLADD,        18.17,        18.17,        18.19,        18.02,        18.14,                   114957.84,6341,1124,        19.50,        14.01,NIFTY SMALLCAP 250 INDEX
+N,EQ,SMALLCAP,MIRAEAMC - SMALLCAP,        48.73,        48.77,        48.81,        48.31,        48.52,                 35603059.39,734099,2134,        50.37,        37.34,MIRAE ASSET NIFTY SMALLCAP 250 MOMENTUM QUALITY 100 ETF
+N,EQ,SMALLGROWW,GROWWAMC - SMALLGROWW,        48.52,        48.84,        48.98,        48.13,        48.76,                   251207.85,5162,576,        50.84,        39.41,NIFTY SMALLCAP 250 MOMENTUM QUALITY 100 INDEX TRI
+N,EQ,SMALLIETF,ICICIPRAMC - SMALLIETF,        18.09,        18.09,        18.11,        17.93,        18.08,                   845910.46,46868,144,        19.97,        16.19,NIFTY SMALLCAP 250 INDEX
+N,EQ,SML100CASE,ZERODHAAMC - SML100CASE,        11.20,        11.48,        11.48,        11.11,        11.18,                 15121816.15,1354258,1432,        11.92,         8.50,NIFTY SMALLCAP 100 INDEX
+N,EQ,SNXT30BEES,NIPPONAMC - SNXT30BEES,        42.37,        42.16,        42.76,        42.16,        42.54,                    61759.09,1453,49,        44.56,        36.83,BSE SENSEX NEXT 30 INDEX
+N,EQ,SNXT50BETA,UTIAMC-SNXT50BETA,        94.11,        94.00,        95.72,        93.62,        94.70,                   268130.12,2836,64,        99.00,        77.11,BSE SENSEX NEXT 50
+N,EQ,TECH,BIRLASLAMC - TECH,        35.47,        37.00,        37.00,        35.83,        36.08,                   810169.94,22478,141,        49.41,        28.00,NIFTY IT TRI INDEX
+N,EQ,TNIDETF,TATAAML - TNIDETF,        90.23,        88.43,        91.89,        88.43,        91.33,                  9859029.53,107981,433,       103.26,        74.50,NIFTY INDIA DIGITAL INDEX
+N,EQ,TOP100CASE,ZERODHAAMC - TOP100CASE,        11.15,        11.42,        11.42,        11.09,        11.22,                  7631465.41,682536,1150,        11.57,         9.48,ZERODHA NIFTY 100 ETF
+N,EQ,TOP10ADD,DSPAMC - TOP10ADD,        96.42,        96.75,        98.06,        96.42,        97.78,                 10503029.16,107535,1009,       103.04,        81.53,NIFTY TOP 10 EQUAL WEIGHT INDEX
+N,EQ,TOP15IETF,ICICIPRAMC - TOP15IETF,        10.71,        10.69,        10.85,        10.69,        10.79,                  3411280.63,316341,202,        11.36,         9.01,NIFTY TOP 15 EQUAL WEIGHT INDEX
+N,EQ,TOP20,MIRAEAMC - TOP20,         9.57,         9.57,         9.70,         9.57,         9.68,                   814653.41,84379,101,         9.99,         8.00,NIFTY TOP 20 EQUAL WEIGHT
+N,EQ,VAL30IETF,ICICIPRAMC - VAL30IETF,        14.98,        14.98,        15.16,        14.88,        15.11,                  2397423.80,159682,513,        17.70,        13.74,NIFTY200 VALUE 30 INDEX
+N,EQ,VALUE,MIRAEAMC - VALUE,        15.59,        15.58,        15.67,        15.51,        15.65,                   315192.81,20215,54,        19.69,        14.43,NIFTY 500 VALUE 50
+N,EQ,VALUEAXIS,AXISAMC-VALUEAXIS,        31.85,        31.85,        32.02,        31.56,        31.87,                   795559.54,25054,248,        39.00,        26.76,NIFTY500 VALUE 50 TRI

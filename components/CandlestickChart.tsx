@@ -29,6 +29,7 @@ import {
   Undo2,
 } from "lucide-react";
 import type { OhlcBar, SecurityRecord } from "@/lib/bhavcopy/types";
+import type { ChartTimeframe } from "@/lib/bhavcopy/timeframe";
 import type {
   IndicatorDefinition,
   IndicatorSeriesOutput,
@@ -48,6 +49,7 @@ import { useAppContext } from "./Providers";
 interface CandlestickChartProps {
   security: SecurityRecord;
   bars: OhlcBar[];
+  timeframe?: ChartTimeframe;
   indicators: IndicatorDefinition[];
   activeOverlayIds: string[];
   activeOscillatorId: string;
@@ -64,6 +66,8 @@ interface LegendIndicatorItem {
 
 interface CrosshairLegend {
   time: string;
+  label?: string;
+  sessionCount?: number;
   open: number;
   high: number;
   low: number;
@@ -95,6 +99,7 @@ function toLineStyle(style?: "solid" | "dashed" | "dotted"): LineStyle {
 export function CandlestickChart({
   security,
   bars,
+  timeframe = "daily",
   indicators,
   activeOverlayIds,
   activeOscillatorId,
@@ -109,19 +114,22 @@ export function CandlestickChart({
   const candleSeriesRef = useRef<ISeriesApi<SeriesType, Time> | null>(null);
   const primitiveRef = useRef<ChartDrawingsPrimitive | null>(null);
 
+  const drawingStorageKey =
+    timeframe === "daily" ? security.id : `${security.id}:${timeframe}`;
+
   const [activeTool, setActiveTool] = useState<DrawingToolType>("cursor");
   const [drawings, setDrawings] = useState<ChartDrawing[]>(() =>
-    loadDrawingsForSecurity(security.id)
+    loadDrawingsForSecurity(drawingStorageKey)
   );
   const [draft, setDraft] = useState<ChartDrawing | null>(null);
   const [selectedDrawingId, setSelectedDrawingId] = useState<string | null>(
     null
   );
-  const [prevSecurityId, setPrevSecurityId] = useState(security.id);
+  const [prevDrawingKey, setPrevDrawingKey] = useState(drawingStorageKey);
 
-  if (prevSecurityId !== security.id) {
-    setPrevSecurityId(security.id);
-    setDrawings(loadDrawingsForSecurity(security.id));
+  if (prevDrawingKey !== drawingStorageKey) {
+    setPrevDrawingKey(drawingStorageKey);
+    setDrawings(loadDrawingsForSecurity(drawingStorageKey));
     setDraft(null);
     setSelectedDrawingId(null);
   }
@@ -135,11 +143,11 @@ export function CandlestickChart({
     (updater: (prev: ChartDrawing[]) => ChartDrawing[]) => {
       setDrawings((prev) => {
         const next = updater(prev);
-        saveDrawingsForSecurity(security.id, next);
+        saveDrawingsForSecurity(drawingStorageKey, next);
         return next;
       });
     },
-    [security.id]
+    [drawingStorageKey]
   );
 
   // Compute active indicators via registry
@@ -207,6 +215,8 @@ export function CandlestickChart({
     }
     return {
       time: last.time,
+      label: last.label,
+      sessionCount: last.sessionCount,
       open: last.open,
       high: last.high,
       low: last.low,
@@ -314,7 +324,7 @@ export function CandlestickChart({
     candleSeries.attachPrimitive(primitive);
     primitiveRef.current = primitive;
 
-    if (security.prevClose > 0) {
+    if (timeframe === "daily" && security.prevClose > 0) {
       candleSeries.createPriceLine({
         price: security.prevClose,
         color: neutralRefColor,
@@ -332,7 +342,7 @@ export function CandlestickChart({
     ) {
       candleSeries.createPriceLine({
         price: security.vwap,
-        color: "#d97706",
+        color: isDark ? "#facc15" : "#ca8a04",
         lineWidth: 1,
         lineStyle: LineStyle.Dotted,
         axisLabelVisible: true,
@@ -487,6 +497,8 @@ export function CandlestickChart({
       }
       setHovered({
         time: timeStr,
+        label: bar.label,
+        sessionCount: bar.sessionCount,
         open: bar.open,
         high: bar.high,
         low: bar.low,
@@ -517,6 +529,7 @@ export function CandlestickChart({
     };
   }, [
     bars,
+    timeframe,
     overlaySeries,
     oscillatorSeries,
     seriesTimeMaps,
@@ -705,7 +718,10 @@ export function CandlestickChart({
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 py-2 font-mono text-xs tabular-nums">
         {legend ? (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
-            <span className="text-[var(--text-muted)]">{legend.time}</span>
+            <span className="text-[var(--text-muted)]">
+              {legend.label ?? legend.time}
+              {legend.sessionCount ? ` (${legend.sessionCount}d)` : ""}
+            </span>
             <span>
               <span className="text-[var(--text-muted)]">O </span>
               <span className={barDirUp ? "text-[var(--bull)]" : "text-[var(--bear)]"}>
@@ -763,7 +779,19 @@ export function CandlestickChart({
           )}
           {activeTool === "cursor" && (
             <span className="text-[var(--text-muted)]">
-              {bars.length} {bars.length === 1 ? "session" : "sessions"} loaded
+              {bars.length}{" "}
+              {timeframe === "monthly"
+                ? bars.length === 1
+                  ? "month"
+                  : "months"
+                : timeframe === "yearly"
+                  ? bars.length === 1
+                    ? "year"
+                    : "years"
+                  : bars.length === 1
+                    ? "session"
+                    : "sessions"}{" "}
+              loaded
             </span>
           )}
         </div>
@@ -775,11 +803,17 @@ export function CandlestickChart({
           <div className="flex items-center gap-2">
             <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
             <span>
-              Insufficient sessions for{" "}
+              Insufficient{" "}
+              {timeframe === "daily"
+                ? "sessions"
+                : timeframe === "monthly"
+                  ? "monthly bars"
+                  : "yearly bars"}{" "}
+              for{" "}
               {insufficientIndicators
                 .map((ind) => `${ind.name} (${bars.length}/${ind.minBars})`)
                 .join(", ")}
-              . Upload more daily NSE PR folders/ZIPs to compute them.
+              . Import more NSE trading dates to compute them.
             </span>
           </div>
           <button

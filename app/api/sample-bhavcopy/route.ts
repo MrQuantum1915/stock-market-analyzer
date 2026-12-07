@@ -6,8 +6,8 @@ export async function GET(request: Request) {
   void request.url;
 
   const candidateDirs = [
-    path.resolve(/*turbopackIgnore: true*/ process.cwd(), "../PR041226"),
     path.resolve(/*turbopackIgnore: true*/ process.cwd(), "PR041226"),
+    path.resolve(/*turbopackIgnore: true*/ process.cwd(), "../PR041226"),
   ];
 
   let targetDir: string | null = null;

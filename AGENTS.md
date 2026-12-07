@@ -44,31 +44,40 @@ Before the final response, run one reporting pass. If candidates remain, run `np
 - **Routes**:
   - `/` (`app/page.tsx`): Suite launcher & active Bhavcopy session summary.
   - `/tools/bhavcopy` (`app/tools/bhavcopy/page.tsx`): Main Bhavcopy Analyser (`components/BhavcopyWorkspace.tsx`).
-  - `/api/sample-bhavcopy` (`app/api/sample-bhavcopy/route.ts`): Reads `../PR041226` CSV/TXT files on demand (uses `/*turbopackIgnore: true*/` on `fs` calls; touches `request.url` for Cache Components).
+  - `/api/sample-bhavcopy` (`app/api/sample-bhavcopy/route.ts`): Reads `PR041226` CSV/TXT files on demand (uses `/*turbopackIgnore: true*/` on `fs` calls; touches `request.url` for Cache Components).
+  - `/api/bhavcopy/fetch-range` (`app/api/bhavcopy/fetch-range/route.ts`): `POST` endpoint for auto-fetching a date range of NSE `PRddmmyy.zip` archives (in-flight lock + `1.5s` cooldown guard, max 60 calendar days per batch).
 - **Adding a New Tool**: Create `app/tools/<slug>/page.tsx`, register it in `lib/tools-registry.ts` (`SUITE_TOOLS`), and link it in `components/SuiteHeader.tsx` (`NAV_ITEMS`).
 
 ### Core Architecture & Key Files
 - **Shared App State (`components/Providers.tsx`)**:
   - Persists **Theme** (`mb-theme`: `light` | `dark`), **UI Scale** (`mb-ui-scale`: `0.85`–`1.30`, default `1.0` Medium via `document.documentElement.style.fontSize = 16 * uiScale`), and **Workspace Settings** (`mb-bhavcopy-settings`) via `useSyncExternalStore` (avoid `setState` inside `useEffect` — ESLint `react-hooks/set-state-in-effect` is active).
-  - Holds uploaded `BhavcopySession[]` hydrated from `IndexedDB` (`lib/bhavcopy/storage.ts`), falling back to `/api/sample-bhavcopy` when empty.
-- **NSE PR Bhavcopy Ingestion & Parsing**:
-  - `lib/bhavcopy/types.ts`: Domain types (`SecurityRecord`, `BhavcopySession`, `OhlcBar`).
+  - Holds uploaded `BhavcopySession[]` hydrated from `IndexedDB` (`lib/bhavcopy/storage.ts`), falling back to `/api/sample-bhavcopy` when empty, and exposes `fetchRange` alongside manual `importFiles`/`importDrop`.
+- **NSE PR Bhavcopy Ingestion, Auto-Fetch & Parsing**:
+  - `lib/bhavcopy/types.ts`: Domain types (`SecurityRecord`, `BhavcopySession`, `OhlcBar` with optional `label` and `sessionCount`).
   - `lib/bhavcopy/ingest.ts`: Extracts multi-ZIP archives (`jszip`), folders (`webkitdirectory`), or dropped directories, automatically grouping files by NSE trade date (`DDMMYYYY` / `PRddmmyy`) into `BhavcopyBundleInput[]`.
   - `lib/bhavcopy/parser.ts`: Parses `pd*.csv`, `pr*.csv`, `mcap*.csv`, `gl*.csv`, `hl*.csv`, `bh*.csv`, `tt*.csv`, `etf*.csv`, `sme*.csv`, `corpbond*.csv`, `bc*.csv`, `an*.txt`, `bm*.txt`. Note: `pd*.csv` includes indices (`mkt === "Y" && indSec === "Y" && !symbol`) whose `NET_TRDVAL`/`NET_TRDQTY` represent market-wide turnover—never compute `vwap` for index rows.
+  - `lib/bhavcopy/nse-fetch.ts`: `fetchNseBhavcopyRange` skips weekends, already-loaded browser dates, and valid local `bhavcopy-zips/PRddmmyy.zip` cache hits, then delegates uncached dates to `scripts/fetch_bhavcopy.py --dates ... --json` (falling back to Node `fetch` / `curl` with `Retry-After` handling and early abort on repeated `401`/`403`/`429` blocks).
+  - `lib/bhavcopy/timeframe.ts`: `ChartTimeframe` (`daily | monthly | yearly`) and `aggregateBarsByTimeframe` to resample daily `OhlcBar[]` into Monthly (`YYYY-MM`) and Yearly (`YYYY`) candles with period-weighted VWAP.
+  - `components/UploadModal.tsx` & `components/DateRangePicker.tsx`: Dual-mode import modal (`Upload / Drop` + `Auto-Fetch Range` with interactive range calendar, loaded-date dots, `5D`/`10D`/`1M`/`MTD`/`60D` presets, and range stats). Keep `Date.now()` out of initial Client Component render (`cacheComponents: true` rejects it during prerender; compute current IST dates inside event handlers).
+  - `components/SuiteHeader.tsx`: Includes `<` / `>` session steppers alongside the session `SelectMenu` when multiple sessions are loaded.
+- **Standalone Python Downloader (`scripts/fetch_bhavcopy.py`)**:
+  - Independent CLI script supporting `--from`/`--to`, `--days`, or `--dates`, `--kind pr|udiff|both`, `--extract`, `--json`, and `--transport auto|curl_cffi|requests|urllib|curl`.
+  - Handles NSE cookie warming, CM holiday calendar skipping (`/api/holiday-master?type=trading`), ZIP magic-byte/CSV verification, atomic `.tmp` writes, `Retry-After` + exponential backoff with jitter, and early circuit-breaking after 3 consecutive `401`/`403`/`429` blocks.
 - **Indicators (Extensible Registry — Real Data Only)**:
   - **No simulated/synthetic data**: If `bars.length < indicator.minBars`, `CandlestickChart.tsx` shows an honest warning banner instead of fabricating bars.
   - `lib/indicators/types.ts` & `lib/indicators/technicals.ts`: Pure TypeScript calculations (`computeSMA`, `computeEMA`, `computeBollingerBands`, `computeDailyVWAP`, `computeRSI`, `computeMACD`, `computeATR`, `computeOBV`, `computeROC`).
   - `lib/indicators/registry.ts`: Register new built-in or custom indicators using `defineIndicator(...)` inside `BUILTIN_INDICATORS`. `BhavcopyWorkspace`, `CandlestickChart`, dropdown menus, insufficient-data warnings, and `IndicatorGuideModal.tsx` read dynamically from `BUILTIN_INDICATORS`.
 - **Charting & Interactive Drawing Tools (`lightweight-charts@^5.3.0`)**:
+  - `components/BhavcopyWorkspace.tsx`: Includes the `Daily | Monthly | Yearly` timeframe switcher (Monthly/Yearly enabled when >= 2 months / >= 2 years of sessions exist for the active security).
   - `components/CandlestickChart.tsx`: Uses `createChart` + `addSeries(CandlestickSeries | LineSeries | HistogramSeries, ..., paneIndex)`. Never import `fancy-canvas` directly (use `Parameters<IPrimitivePaneRenderer["draw"]>[0]`).
-  - `lib/chart-drawings/types.ts` & `lib/chart-drawings/primitive.ts`: Custom `ISeriesPrimitive` drawing engine (`trendline`, `ray`, `hline`, `rect`, `measure`, `fib`) rendered inside TradingView's canvas pass and persisted per `security.id` in `localStorage` (`mb-chart-drawings-v1`).
+  - `lib/chart-drawings/types.ts` & `lib/chart-drawings/primitive.ts`: Custom `ISeriesPrimitive` drawing engine (`trendline`, `ray`, `hline`, `rect`, `measure`, `fib`) rendered inside TradingView's canvas pass and persisted in `localStorage` (`mb-chart-drawings-v1`) keyed by `security.id` (Daily) or `${security.id}:${timeframe}` (Monthly/Yearly).
 - **UI, Theme & Styling Rules**:
   - Design tokens live in `app/globals.css`. Avoid blue accents/selection in Dark Mode: `.dark` uses crisp monochrome (`--sel-bg: #ffffff`, `--sel-fg: #09090b`, `--accent: #ffffff`); Light Mode uses `--sel-bg: #111318`, `--sel-fg: #ffffff`.
-  - Keep non-colliding chart overlay colors: `SMA 20` (`#0284c7`/`#38bdf8`), `SMA 50` (`#9333ea`/`#c084fc`), `EMA 9` (`#0891b2`/`#22d3ee`), `EMA 21` (`#db2777`/`#f472b6`), `BB` (`#64748b`/`#9ca3af`), `VWAP` (`#d97706`/`#f59e0b`), and default drawings (`#111827`/`#ffffff`).
+  - Keep non-colliding chart overlay colors: `SMA 20` (`#2563eb`/`#60a5fa`), `SMA 50` (`#9333ea`/`#c084fc`), `EMA 9` (`#ea580c`/`#fb923c`), `EMA 21` (`#db2777`/`#f472b6`), `BB` (`#64748b`/`#9ca3af`), `VWAP` (`#ca8a04`/`#facc15`), and default drawings (`#111827`/`#ffffff`).
   - Use `components/SelectMenu.tsx` for dropdowns instead of native `<select>`, and `rem`-based Tailwind sizes so `uiScale` scales everything proportionally.
   - Offline/sandbox builds must not depend on `next/font/google` network fetches; system/CSS font variables are configured in `app/globals.css`.
 - **Automation Reference**:
-  - `docs/NSE_AUTO_FETCH_PLAN.md` documents the planned (unimplemented) automated daily NSE ingestion architecture.
+  - `docs/NSE_AUTO_FETCH_PLAN.md` documents the broader automated daily NSE ingestion architecture (DuckDB/Polars ETL, corporate-action adjustment).
 
 ### Verification Commands
 Run from `stock-market-analyzer/`:

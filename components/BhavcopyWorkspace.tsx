@@ -11,6 +11,10 @@ import {
   Upload,
 } from "lucide-react";
 import type { OhlcBar, SecurityRecord } from "@/lib/bhavcopy/types";
+import {
+  aggregateBarsByTimeframe,
+  type ChartTimeframe,
+} from "@/lib/bhavcopy/timeframe";
 import { fmtCr, fmtPct, fmtPrice } from "@/lib/format";
 import { CandlestickChart } from "./CandlestickChart";
 import { IndicatorGuideModal } from "./IndicatorGuideModal";
@@ -50,6 +54,7 @@ export function BhavcopyWorkspace({ initialTab = "chart" }: { initialTab?: Works
   const [activeTab, setActiveTab] = useState<WorkspaceTab>(initialTab);
   const [selectedId, setSelectedId] = useState<string>("");
   const [chartMode, setChartMode] = useState<ChartMode>("security");
+  const [timeframe, setTimeframe] = useState<ChartTimeframe>("daily");
   const [activeOverlayIds, setActiveOverlayIds] = useState<string[]>(() =>
     allIndicators
       .filter((i) => i.placement === "overlay" && i.defaultEnabled)
@@ -134,6 +139,39 @@ export function BhavcopyWorkspace({ initialTab = "chart" }: { initialTab?: Works
     }
     return bars;
   }, [sessions, selectedSecurity]);
+
+  const monthlyBars = useMemo<OhlcBar[]>(
+    () => aggregateBarsByTimeframe(realBars, "monthly"),
+    [realBars]
+  );
+
+  const yearlyBars = useMemo<OhlcBar[]>(
+    () => aggregateBarsByTimeframe(realBars, "yearly"),
+    [realBars]
+  );
+
+  const canMonthly = monthlyBars.length >= 2;
+  const canYearly = yearlyBars.length >= 2;
+
+  const effectiveTimeframe: ChartTimeframe =
+    timeframe === "yearly" && canYearly
+      ? "yearly"
+      : timeframe === "monthly" && canMonthly
+        ? "monthly"
+        : "daily";
+
+  const chartBars = useMemo<OhlcBar[]>(() => {
+    if (effectiveTimeframe === "monthly") return monthlyBars;
+    if (effectiveTimeframe === "yearly") return yearlyBars;
+    return realBars;
+  }, [effectiveTimeframe, monthlyBars, yearlyBars, realBars]);
+
+  const barUnit =
+    effectiveTimeframe === "monthly"
+      ? "m"
+      : effectiveTimeframe === "yearly"
+        ? "y"
+        : "d";
 
   const activeOverlayCount = activeOverlayIds.filter((id) =>
     overlayOptions.some((o) => o.id === id)
@@ -221,7 +259,7 @@ export function BhavcopyWorkspace({ initialTab = "chart" }: { initialTab?: Works
               {loading ? "Loading Bhavcopy Session..." : "No Bhavcopy Data Loaded"}
             </h1>
             <p className="mt-1.5 text-[12px] text-[var(--text-muted)]">
-              Import an NSE PR folder, multiple PRddmmyy.zip archives, or load the attached PR041226 dataset.
+              Import an NSE PR folder, multiple PRddmmyy.zip archives, auto-fetch a date range, or load the attached PR041226 dataset.
             </p>
             {error && (
               <p className="mt-3 rounded border border-[var(--bear)]/30 bg-[var(--bear-bg)] p-2 text-[11.5px] text-[var(--bear)]">
@@ -464,6 +502,60 @@ export function BhavcopyWorkspace({ initialTab = "chart" }: { initialTab?: Works
 
                     {chartMode === "security" && (
                       <>
+                        {/* Daily / Monthly / Yearly Timeframe Switcher */}
+                        <div
+                          role="group"
+                          aria-label="Chart timeframe"
+                          className="flex rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5"
+                        >
+                          {(
+                            [
+                              {
+                                id: "daily" as const,
+                                label: "Daily",
+                                enabled: true,
+                                reason: "Daily trading sessions",
+                              },
+                              {
+                                id: "monthly" as const,
+                                label: "Monthly",
+                                enabled: canMonthly,
+                                reason: canMonthly
+                                  ? `Monthly candles (${monthlyBars.length} months)`
+                                  : "Needs sessions across at least 2 months",
+                              },
+                              {
+                                id: "yearly" as const,
+                                label: "Yearly",
+                                enabled: canYearly,
+                                reason: canYearly
+                                  ? `Yearly candles (${yearlyBars.length} years)`
+                                  : "Needs sessions across at least 2 years",
+                              },
+                            ] as const
+                          ).map((tf) => {
+                            const active = effectiveTimeframe === tf.id;
+                            return (
+                              <button
+                                key={tf.id}
+                                type="button"
+                                disabled={!tf.enabled}
+                                title={tf.reason}
+                                onClick={() => setTimeframe(tf.id)}
+                                className={`rounded px-2.5 py-0.5 text-xs font-medium transition-colors ${
+                                  active
+                                    ? "bg-[var(--sel-bg)] text-[var(--sel-fg)] font-semibold"
+                                    : tf.enabled
+                                      ? "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                                      : "text-[var(--text-muted)] opacity-40"
+                                }`}
+                              >
+                                {tf.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+
                         {/* Upgraded Overlays Dropdown */}
                         <div ref={indMenuRef} className="relative">
                           <button
@@ -504,8 +596,8 @@ export function BhavcopyWorkspace({ initialTab = "chart" }: { initialTab?: Works
                               <div className="flex flex-col gap-0.5 p-1.5">
                                 {overlayOptions.map((opt) => {
                                   const checked = activeOverlayIds.includes(opt.id);
-                                  const needsMore = realBars.length < opt.minBars;
-                                  const swatchSample = opt.compute(realBars, theme === "dark")[0];
+                                  const needsMore = chartBars.length < opt.minBars;
+                                  const swatchSample = opt.compute(chartBars, theme === "dark")[0];
                                   const dotColor = swatchSample
                                     ? theme === "dark"
                                       ? swatchSample.colorDark
@@ -552,7 +644,7 @@ export function BhavcopyWorkspace({ initialTab = "chart" }: { initialTab?: Works
                                       <div className="flex shrink-0 items-center gap-2">
                                         {needsMore ? (
                                           <span className="rounded bg-amber-500/12 px-1.5 py-0.5 font-mono text-[0.6875rem] text-amber-700 dark:text-amber-300">
-                                            min {opt.minBars}d
+                                            min {opt.minBars}{barUnit}
                                           </span>
                                         ) : (
                                           <span className="font-mono text-[0.6875rem] text-[var(--bull)]">
@@ -608,8 +700,8 @@ export function BhavcopyWorkspace({ initialTab = "chart" }: { initialTab?: Works
                               value: opt.id,
                               label: opt.name,
                               badge:
-                                realBars.length < opt.minBars
-                                  ? `min ${opt.minBars}d`
+                                chartBars.length < opt.minBars
+                                  ? `min ${opt.minBars}${barUnit}`
                                   : "Ready",
                             })),
                           ]}
@@ -637,7 +729,8 @@ export function BhavcopyWorkspace({ initialTab = "chart" }: { initialTab?: Works
                 {chartMode === "security" ? (
                   <CandlestickChart
                     security={selectedSecurity}
-                    bars={realBars}
+                    bars={chartBars}
+                    timeframe={effectiveTimeframe}
                     indicators={allIndicators}
                     activeOverlayIds={activeOverlayIds}
                     activeOscillatorId={activeOscillatorId}
@@ -681,7 +774,7 @@ export function BhavcopyWorkspace({ initialTab = "chart" }: { initialTab?: Works
       <IndicatorGuideModal
         open={guideOpen}
         onClose={() => setGuideOpen(false)}
-        availableBars={realBars.length}
+        availableBars={chartBars.length}
         activeOverlayIds={activeOverlayIds}
         activeOscillatorId={activeOscillatorId}
         onToggleOverlay={toggleOverlayId}

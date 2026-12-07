@@ -22,6 +22,7 @@ import {
   saveSessionToDb,
 } from "@/lib/bhavcopy/storage";
 import type { BhavcopySession } from "@/lib/bhavcopy/types";
+import type { FetchDateReport, FetchDateStatus } from "@/lib/bhavcopy/nse-fetch";
 import { BUILTIN_INDICATORS } from "@/lib/indicators/registry";
 import type { IndicatorDefinition } from "@/lib/indicators/types";
 
@@ -44,6 +45,12 @@ const DEFAULT_SETTINGS: WorkspaceSettings = {
   showVolume: true,
   show52wLines: false,
 };
+
+export interface FetchRangeOutcome {
+  importedCount: number;
+  reports: FetchDateReport[];
+  summary: Record<FetchDateStatus, number>;
+}
 
 interface AppContextValue {
   theme: ThemeMode;
@@ -70,6 +77,12 @@ interface AppContextValue {
   setUploadOpen: (open: boolean) => void;
   importFiles: (files: FileList) => Promise<void>;
   importDrop: (dataTransfer: DataTransfer) => Promise<void>;
+  fetchRange: (params: {
+    startDate: string;
+    endDate: string;
+    skipWeekends: boolean;
+    skipExisting: boolean;
+  }) => Promise<FetchRangeOutcome | null>;
   loadSample: () => Promise<void>;
   deleteDate: (tradeDate: string) => Promise<void>;
   clearAll: () => Promise<void>;
@@ -237,58 +250,67 @@ export function Providers({ children }: { children: React.ReactNode }) {
     emitPrefChange();
   }, []);
 
-  const ingestBundles = useCallback(async (bundles: BhavcopyBundleInput[]) => {
-    if (bundles.length === 0) {
-      setError("No valid Bhavcopy CSV/TXT files found in the selection.");
-      return;
-    }
-    setLoading(true);
-    setError(null);
-    setImportNotice(null);
+  const ingestBundles = useCallback(
+    async (
+      bundles: BhavcopyBundleInput[],
+      options: { closeModal?: boolean } = { closeModal: true }
+    ): Promise<number> => {
+      if (bundles.length === 0) {
+        setError("No valid Bhavcopy CSV/TXT files found in the selection.");
+        return 0;
+      }
+      setLoading(true);
+      setError(null);
+      setImportNotice(null);
 
-    try {
-      const parsedSessions: BhavcopySession[] = [];
-      const failures: string[] = [];
+      try {
+        const parsedSessions: BhavcopySession[] = [];
+        const failures: string[] = [];
 
-      for (const bundle of bundles) {
-        try {
-          const parsed = parseBhavcopyBundle(bundle.files, bundle.folderLabel);
-          await saveSessionToDb(parsed).catch(() => {});
-          parsedSessions.push(parsed);
-        } catch (err) {
-          failures.push(
-            `${bundle.folderLabel}: ${err instanceof Error ? err.message : "parse error"}`
-          );
+        for (const bundle of bundles) {
+          try {
+            const parsed = parseBhavcopyBundle(bundle.files, bundle.folderLabel);
+            await saveSessionToDb(parsed).catch(() => {});
+            parsedSessions.push(parsed);
+          } catch (err) {
+            failures.push(
+              `${bundle.folderLabel}: ${err instanceof Error ? err.message : "parse error"}`
+            );
+          }
         }
-      }
 
-      if (parsedSessions.length === 0) {
-        setError(failures[0] ?? "Failed to parse uploaded files.");
-        return;
-      }
+        if (parsedSessions.length === 0) {
+          setError(failures[0] ?? "Failed to parse uploaded files.");
+          return 0;
+        }
 
-      setSessions((prev) => {
-        const map = new Map(prev.map((s) => [s.tradeDate, s]));
-        for (const s of parsedSessions) map.set(s.tradeDate, s);
-        return Array.from(map.values()).sort((a, b) =>
+        setSessions((prev) => {
+          const map = new Map(prev.map((s) => [s.tradeDate, s]));
+          for (const s of parsedSessions) map.set(s.tradeDate, s);
+          return Array.from(map.values()).sort((a, b) =>
+            a.tradeDate.localeCompare(b.tradeDate)
+          );
+        });
+
+        const latestImported = parsedSessions.sort((a, b) =>
           a.tradeDate.localeCompare(b.tradeDate)
+        )[parsedSessions.length - 1];
+        setActiveDate(latestImported.tradeDate);
+        setImportNotice(
+          `Imported ${parsedSessions.length} ${
+            parsedSessions.length === 1 ? "session" : "sessions"
+          }${failures.length > 0 ? ` (${failures.length} skipped)` : ""}`
         );
-      });
-
-      const latestImported = parsedSessions.sort((a, b) =>
-        a.tradeDate.localeCompare(b.tradeDate)
-      )[parsedSessions.length - 1];
-      setActiveDate(latestImported.tradeDate);
-      setImportNotice(
-        `Imported ${parsedSessions.length} ${
-          parsedSessions.length === 1 ? "session" : "sessions"
-        }${failures.length > 0 ? ` (${failures.length} skipped)` : ""}`
-      );
-      setUploadOpen(false);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+        if (options.closeModal !== false) {
+          setUploadOpen(false);
+        }
+        return parsedSessions.length;
+      } finally {
+        setLoading(false);
+      }
+    },
+    []
+  );
 
   const loadSample = useCallback(async () => {
     setLoading(true);
@@ -355,6 +377,75 @@ export function Providers({ children }: { children: React.ReactNode }) {
     [ingestBundles]
   );
 
+  const fetchRange = useCallback(
+    async ({
+      startDate,
+      endDate,
+      skipWeekends,
+      skipExisting,
+    }: {
+      startDate: string;
+      endDate: string;
+      skipWeekends: boolean;
+      skipExisting: boolean;
+    }): Promise<FetchRangeOutcome | null> => {
+      setLoading(true);
+      setError(null);
+      setImportNotice(null);
+
+      try {
+        const res = await fetch("/api/bhavcopy/fetch-range", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            startDate,
+            endDate,
+            skipWeekends,
+            skipDates: skipExisting ? sessions.map((s) => s.tradeDate) : [],
+          }),
+        });
+        const data = (await res.json()) as {
+          error?: string;
+          bundles?: BhavcopyBundleInput[];
+          reports?: FetchDateReport[];
+          summary?: Record<FetchDateStatus, number>;
+        };
+
+        if (!res.ok) {
+          throw new Error(data.error ?? "Failed to fetch NSE archives.");
+        }
+
+        const bundles = data.bundles ?? [];
+        const reports = data.reports ?? [];
+        const summary = data.summary ?? {
+          downloaded: 0,
+          cached: 0,
+          skipped_weekend: 0,
+          skipped_holiday: 0,
+          skipped_existing: 0,
+          not_found: 0,
+          failed: 0,
+        };
+
+        let importedCount = 0;
+        if (bundles.length > 0) {
+          importedCount = await ingestBundles(bundles, { closeModal: false });
+        } else {
+          setLoading(false);
+        }
+
+        return { importedCount, reports, summary };
+      } catch (err) {
+        setError(
+          err instanceof Error ? err.message : "Failed to fetch NSE range."
+        );
+        setLoading(false);
+        return null;
+      }
+    },
+    [ingestBundles, sessions]
+  );
+
   const deleteDate = useCallback(
     async (tradeDate: string) => {
       await deleteSessionFromDb(tradeDate).catch(() => {});
@@ -405,6 +496,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     setUploadOpen,
     importFiles,
     importDrop,
+    fetchRange,
     loadSample,
     deleteDate,
     clearAll,

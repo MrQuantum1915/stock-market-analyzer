@@ -2,7 +2,15 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Minus, Moon, Plus, Sun, Upload } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Minus,
+  Moon,
+  Plus,
+  Sun,
+  Upload,
+} from "lucide-react";
 import { useAppContext } from "./Providers";
 import { SelectMenu } from "./SelectMenu";
 import { UploadModal } from "./UploadModal";
@@ -31,6 +39,9 @@ export function SuiteHeader({
   } = useAppContext();
 
   const pct = Math.round(uiScale * 100);
+  const activeIdx = activeSession
+    ? sessions.findIndex((s) => s.tradeDate === activeSession.tradeDate)
+    : -1;
 
   return (
     <>
@@ -73,17 +84,49 @@ export function SuiteHeader({
           {rightSlot}
 
           {sessions.length > 0 && (
-            <SelectMenu
-              value={activeSession?.tradeDate ?? ""}
-              onChange={setActiveDate}
-              ariaLabel="Active trading session"
-              align="right"
-              options={sessions.map((s) => ({
-                value: s.tradeDate,
-                label: s.displayDate,
-                badge: s.folderLabel,
-              }))}
-            />
+            <div className="flex items-center gap-1">
+              {sessions.length > 1 && (
+                <button
+                  type="button"
+                  disabled={activeIdx <= 0}
+                  onClick={() => {
+                    if (activeIdx > 0) setActiveDate(sessions[activeIdx - 1].tradeDate);
+                  }}
+                  title="Previous loaded session"
+                  aria-label="Previous loaded session"
+                  className="flex h-8 w-7 items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] disabled:opacity-35"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                </button>
+              )}
+              <SelectMenu
+                value={activeSession?.tradeDate ?? ""}
+                onChange={setActiveDate}
+                ariaLabel="Active trading session"
+                align="right"
+                options={sessions.map((s) => ({
+                  value: s.tradeDate,
+                  label: s.displayDate,
+                  badge: s.folderLabel,
+                }))}
+              />
+              {sessions.length > 1 && (
+                <button
+                  type="button"
+                  disabled={activeIdx < 0 || activeIdx >= sessions.length - 1}
+                  onClick={() => {
+                    if (activeIdx >= 0 && activeIdx < sessions.length - 1) {
+                      setActiveDate(sessions[activeIdx + 1].tradeDate);
+                    }
+                  }}
+                  title="Next loaded session"
+                  aria-label="Next loaded session"
+                  className="flex h-8 w-7 items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] disabled:opacity-35"
+                >
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
           )}
 
           <button

@@ -205,6 +205,8 @@ export interface BhavcopySession {
 
 export interface OhlcBar {
   time: string; // YYYY-MM-DD
+  label?: string; // Optional display label (e.g. "Dec 2026" or "2026")
+  sessionCount?: number; // Number of trading sessions aggregated into this bar
   open: number;
   high: number;
   low: number;
