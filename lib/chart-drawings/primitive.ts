@@ -72,7 +72,7 @@ class DrawingsPaneRenderer implements IPrimitivePaneRenderer {
         if (!p1) continue;
 
         const strokeColor =
-          item.color ?? (this.isDark ? "#f4f4f5" : "#2563eb");
+          item.color ?? (this.isDark ? "#ffffff" : "#111827");
         const badgeTextColor = this.isDark && !item.color ? "#09090b" : "#ffffff";
 
         if (item.type === "hline") {

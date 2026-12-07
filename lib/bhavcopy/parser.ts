@@ -616,11 +616,16 @@ function parseCorpBondCsv(content: string): CorpBondRow[] {
 
 function decodeHtmlEntities(text: string): string {
   return text
-    .replace(/&#8377;/g, "₹")
+    .replace(/&#(\d+);/g, (_, code) => {
+      const n = Number.parseInt(code, 10);
+      return Number.isFinite(n) ? String.fromCodePoint(n) : _;
+    })
     .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"');
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&nbsp;/g, " ");
 }
 
 function parseAnnouncementsTxt(content: string): AnnouncementRow[] {
@@ -763,7 +768,6 @@ export function parseBhavcopyBundle(
   const bhMap = new Map<string, "H" | "L">();
   for (const row of priceBands) {
     bhMap.set(`${row.symbol}::${row.series}`, row.status);
-    bhMap.set(row.symbol, row.status);
   }
 
   const hlMap = new Map<string, "H" | "L">();
@@ -784,7 +788,7 @@ export function parseBhavcopyBundle(
       sec.issueSize = mcap.issueSize;
       sec.listingCategory = mcap.category;
     }
-    sec.priceBandHit = bhMap.get(sec.id) ?? bhMap.get(sec.symbol) ?? null;
+    sec.priceBandHit = bhMap.get(sec.id) ?? null;
     sec.new52wStatus = hlMap.get(normalizeSecurityKey(sec.security)) ?? null;
     sec.underlying = etfMap.get(sec.id) ?? null;
   }

@@ -2,19 +2,19 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  BookOpen,
+  Check,
   ChevronDown,
+  HelpCircle,
   RotateCcw,
   SlidersHorizontal,
   Upload,
 } from "lucide-react";
 import type { OhlcBar, SecurityRecord } from "@/lib/bhavcopy/types";
-import { buildSimulatedHistory } from "@/lib/indicators/technicals";
 import { fmtCr, fmtPct, fmtPrice } from "@/lib/format";
-import {
-  CandlestickChart,
-  type OscillatorType,
-  type OverlayKey,
-} from "./CandlestickChart";
+import { CandlestickChart } from "./CandlestickChart";
+import { IndicatorGuideModal } from "./IndicatorGuideModal";
+import { SelectMenu } from "./SelectMenu";
 import { MarketCandleStrip } from "./MarketCandleStrip";
 import { SessionTechnicalsCard } from "./SessionTechnicalsCard";
 import { SecurityListRail } from "./SecurityListRail";
@@ -28,22 +28,15 @@ import { SuiteHeader } from "./SuiteHeader";
 type WorkspaceTab = "chart" | AnalyticsSection;
 type ChartMode = "security" | "market";
 
-const OVERLAY_OPTIONS: { key: Exclude<OverlayKey, "volume" | "levels52w">; label: string }[] = [
-  { key: "sma20", label: "SMA (20)" },
-  { key: "sma50", label: "SMA (50)" },
-  { key: "ema9", label: "EMA (9)" },
-  { key: "ema21", label: "EMA (21)" },
-  { key: "bb", label: "Bollinger Bands (20, 2)" },
-  { key: "vwap", label: "Session VWAP" },
-];
-
 export function BhavcopyWorkspace({ initialTab = "chart" }: { initialTab?: WorkspaceTab }) {
   const {
+    theme,
     settings,
     updateSetting,
     resetSettings,
     uiScale,
     setUiScale,
+    allIndicators,
     sessions,
     activeSession,
     loading,
@@ -57,32 +50,36 @@ export function BhavcopyWorkspace({ initialTab = "chart" }: { initialTab?: Works
   const [activeTab, setActiveTab] = useState<WorkspaceTab>(initialTab);
   const [selectedId, setSelectedId] = useState<string>("");
   const [chartMode, setChartMode] = useState<ChartMode>("security");
-  const [overlays, setOverlays] = useState<Record<OverlayKey, boolean>>({
-    sma20: true,
-    sma50: false,
-    ema9: false,
-    ema21: false,
-    bb: false,
-    vwap: true,
-    volume: true,
-    levels52w: false,
-  });
-  const [oscillator, setOscillator] = useState<OscillatorType>("rsi");
+  const [activeOverlayIds, setActiveOverlayIds] = useState<string[]>(() =>
+    allIndicators
+      .filter((i) => i.placement === "overlay" && i.defaultEnabled)
+      .map((i) => i.id)
+  );
+  const [activeOscillatorId, setActiveOscillatorId] = useState<string>("rsi");
   const [indicatorsMenuOpen, setIndicatorsMenuOpen] = useState(false);
   const [settingsMenuOpen, setSettingsMenuOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [guideFocusId, setGuideFocusId] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
 
   const indMenuRef = useRef<HTMLDivElement | null>(null);
   const setMenuRef = useRef<HTMLDivElement | null>(null);
 
-  const effectiveOverlays = useMemo<Record<OverlayKey, boolean>>(
-    () => ({
-      ...overlays,
-      volume: settings.showVolume,
-      levels52w: settings.show52wLines,
-    }),
-    [overlays, settings.showVolume, settings.show52wLines]
+  const overlayOptions = useMemo(
+    () => allIndicators.filter((i) => i.placement === "overlay"),
+    [allIndicators]
   );
+
+  const oscillatorOptions = useMemo(
+    () => allIndicators.filter((i) => i.placement === "oscillator"),
+    [allIndicators]
+  );
+
+  const toggleOverlayId = (id: string) => {
+    setActiveOverlayIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
 
   useEffect(() => {
     const onOutside = (e: MouseEvent) => {
@@ -130,26 +127,16 @@ export function BhavcopyWorkspace({ initialTab = "chart" }: { initialTab?: Works
           volume: match.netTrdQty,
           value: match.netTrdVal,
           prevClose: match.prevClose,
-          isSimulated: false,
+          vwap: match.vwap,
+          isIndex: match.isIndex,
         });
       }
     }
     return bars;
   }, [sessions, selectedSecurity]);
 
-  const usingSimulatedPreview =
-    settings.enable60dPreview && realBars.length < 15;
-
-  const chartBars = useMemo<OhlcBar[]>(() => {
-    if (!selectedSecurity || !activeSession) return [];
-    if (usingSimulatedPreview) {
-      return buildSimulatedHistory(selectedSecurity, activeSession.tradeDate, 65);
-    }
-    return realBars;
-  }, [selectedSecurity, activeSession, usingSimulatedPreview, realBars]);
-
-  const activeOverlayCount = OVERLAY_OPTIONS.filter(
-    (o) => overlays[o.key]
+  const activeOverlayCount = activeOverlayIds.filter((id) =>
+    overlayOptions.some((o) => o.id === id)
   ).length;
 
   const marketTapeSlot =
@@ -405,13 +392,6 @@ export function BhavcopyWorkspace({ initialTab = "chart" }: { initialTab?: Works
                           checked={settings.show52wLines}
                           onChange={(v) => updateSetting("show52wLines", v)}
                         />
-                        {realBars.length < 15 && (
-                          <SettingToggle
-                            label="60D Simulated Backfill"
-                            checked={settings.enable60dPreview}
-                            onChange={(v) => updateSetting("enable60dPreview", v)}
-                          />
-                        )}
                       </div>
                     </div>
                   )}
@@ -484,83 +464,171 @@ export function BhavcopyWorkspace({ initialTab = "chart" }: { initialTab?: Works
 
                     {chartMode === "security" && (
                       <>
-                        {/* Indicators Dropdown */}
+                        {/* Upgraded Overlays Dropdown */}
                         <div ref={indMenuRef} className="relative">
                           <button
                             type="button"
+                            aria-expanded={indicatorsMenuOpen}
                             onClick={() => setIndicatorsMenuOpen((v) => !v)}
-                            className="flex h-8 items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-muted)]"
+                            className={`flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors ${
+                              indicatorsMenuOpen
+                                ? "border-[var(--border-strong)] bg-[var(--bg-hover)] text-[var(--text-primary)]"
+                                : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)]"
+                            }`}
                           >
                             <span>Overlays ({activeOverlayCount})</span>
-                            <ChevronDown className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                            <ChevronDown
+                              className={`h-3.5 w-3.5 text-[var(--text-muted)] transition-transform ${
+                                indicatorsMenuOpen ? "rotate-180" : ""
+                              }`}
+                            />
                           </button>
 
                           {indicatorsMenuOpen && (
-                            <div className="absolute top-9 left-0 z-40 w-56 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2 shadow-lg">
-                              <div className="flex flex-col gap-1.5">
-                                {OVERLAY_OPTIONS.map((opt) => (
-                                  <label
-                                    key={opt.key}
-                                    className="flex cursor-pointer items-center justify-between rounded px-2 py-1 text-xs hover:bg-[var(--bg-hover)]"
+                            <div className="absolute top-9 left-0 z-40 w-80 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-xl">
+                              <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-3 py-2">
+                                <span className="text-[0.6875rem] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                                  Chart Overlays
+                                </span>
+                                {activeOverlayCount > 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setActiveOverlayIds([])}
+                                    className="text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                                   >
-                                    <span className="text-[var(--text-primary)]">
-                                      {opt.label}
-                                    </span>
-                                    <input
-                                      type="checkbox"
-                                      checked={overlays[opt.key]}
-                                      onChange={() =>
-                                        setOverlays((prev) => ({
-                                          ...prev,
-                                          [opt.key]: !prev[opt.key],
-                                        }))
-                                      }
-                                      className="accent-[var(--accent)]"
-                                    />
-                                  </label>
-                                ))}
+                                    Clear all
+                                  </button>
+                                )}
+                              </div>
+
+                              <div className="flex flex-col gap-0.5 p-1.5">
+                                {overlayOptions.map((opt) => {
+                                  const checked = activeOverlayIds.includes(opt.id);
+                                  const needsMore = realBars.length < opt.minBars;
+                                  const swatchSample = opt.compute(realBars, theme === "dark")[0];
+                                  const dotColor = swatchSample
+                                    ? theme === "dark"
+                                      ? swatchSample.colorDark
+                                      : swatchSample.colorLight
+                                    : undefined;
+                                  return (
+                                    <div
+                                      key={opt.id}
+                                      className={`flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-xs transition-colors ${
+                                        checked
+                                          ? "bg-[var(--bg-hover)]"
+                                          : "hover:bg-[var(--bg-hover)]"
+                                      }`}
+                                    >
+                                      <button
+                                        type="button"
+                                        onClick={() => toggleOverlayId(opt.id)}
+                                        className="flex flex-1 items-center gap-2.5 text-left min-w-0"
+                                      >
+                                        <span
+                                          className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors ${
+                                            checked
+                                              ? "border-transparent bg-[var(--sel-bg)] text-[var(--sel-fg)]"
+                                              : "border-[var(--border-strong)] bg-[var(--bg-canvas)]"
+                                          }`}
+                                        >
+                                          {checked && <Check className="h-3 w-3" />}
+                                        </span>
+                                        <span className="min-w-0 flex-1">
+                                          <span className="flex items-center gap-1.5 truncate font-medium text-[var(--text-primary)]">
+                                            {dotColor && (
+                                              <span
+                                                className="h-2 w-2 shrink-0 rounded-full"
+                                                style={{ backgroundColor: dotColor }}
+                                              />
+                                            )}
+                                            <span className="truncate">{opt.name}</span>
+                                          </span>
+                                          <span className="block text-[0.6875rem] text-[var(--text-muted)]">
+                                            {opt.category}
+                                          </span>
+                                        </span>
+                                      </button>
+                                      <div className="flex shrink-0 items-center gap-2">
+                                        {needsMore ? (
+                                          <span className="rounded bg-amber-500/12 px-1.5 py-0.5 font-mono text-[0.6875rem] text-amber-700 dark:text-amber-300">
+                                            min {opt.minBars}d
+                                          </span>
+                                        ) : (
+                                          <span className="font-mono text-[0.6875rem] text-[var(--bull)]">
+                                            Ready
+                                          </span>
+                                        )}
+                                        <button
+                                          type="button"
+                                          title={`About ${opt.name}`}
+                                          onClick={() => {
+                                            setGuideFocusId(opt.id);
+                                            setGuideOpen(true);
+                                            setIndicatorsMenuOpen(false);
+                                          }}
+                                          className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
+                                        >
+                                          <HelpCircle className="h-3.5 w-3.5" />
+                                        </button>
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+
+                              <div className="border-t border-[var(--border-subtle)] p-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setGuideFocusId(null);
+                                    setGuideOpen(true);
+                                    setIndicatorsMenuOpen(false);
+                                  }}
+                                  className="flex w-full items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+                                >
+                                  <BookOpen className="h-3.5 w-3.5" />
+                                  <span>Learn how overlays work</span>
+                                </button>
                               </div>
                             </div>
                           )}
                         </div>
 
-                        {/* Oscillator Select */}
-                        <select
-                          value={oscillator}
-                          onChange={(e) =>
-                            setOscillator(e.target.value as OscillatorType)
-                          }
-                          aria-label="Oscillator pane"
-                          className="h-8 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-xs font-medium text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
-                        >
-                          <option value="none">Oscillator: Off</option>
-                          <option value="rsi">Oscillator: RSI (14)</option>
-                          <option value="macd">Oscillator: MACD (12,26,9)</option>
-                          <option value="atr">Oscillator: ATR (14)</option>
-                          <option value="obv">Oscillator: OBV</option>
-                        </select>
+                        {/* Custom Oscillator Dropdown */}
+                        <SelectMenu
+                          value={activeOscillatorId}
+                          onChange={setActiveOscillatorId}
+                          prefix="Oscillator:"
+                          ariaLabel="Oscillator pane"
+                          menuWidthClass="w-72"
+                          options={[
+                            { value: "none", label: "Off" },
+                            ...oscillatorOptions.map((opt) => ({
+                              value: opt.id,
+                              label: opt.name,
+                              badge:
+                                realBars.length < opt.minBars
+                                  ? `min ${opt.minBars}d`
+                                  : "Ready",
+                            })),
+                          ]}
+                        />
                       </>
                     )}
                   </div>
 
-                  {chartMode === "security" && realBars.length < 15 && (
+                  {chartMode === "security" && (
                     <button
                       type="button"
-                      onClick={() =>
-                        updateSetting(
-                          "enable60dPreview",
-                          !settings.enable60dPreview
-                        )
-                      }
-                      className={`h-8 rounded-md border px-2.5 font-mono text-xs transition-colors ${
-                        settings.enable60dPreview
-                          ? "border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-300"
-                          : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                      }`}
+                      onClick={() => {
+                        setGuideFocusId(null);
+                        setGuideOpen(true);
+                      }}
+                      className="flex h-8 items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-muted)]"
                     >
-                      {settings.enable60dPreview
-                        ? "60D Preview: On"
-                        : "60D Preview: Off"}
+                      <BookOpen className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                      <span>Indicator Guide</span>
                     </button>
                   )}
                 </div>
@@ -569,10 +637,12 @@ export function BhavcopyWorkspace({ initialTab = "chart" }: { initialTab?: Works
                 {chartMode === "security" ? (
                   <CandlestickChart
                     security={selectedSecurity}
-                    bars={chartBars}
-                    overlays={effectiveOverlays}
-                    oscillator={oscillator}
-                    isDemoHistory={usingSimulatedPreview}
+                    bars={realBars}
+                    indicators={allIndicators}
+                    activeOverlayIds={activeOverlayIds}
+                    activeOscillatorId={activeOscillatorId}
+                    showVolume={settings.showVolume}
+                    show52wLines={settings.show52wLines}
                   />
                 ) : (
                   <MarketCandleStrip
@@ -607,6 +677,17 @@ export function BhavcopyWorkspace({ initialTab = "chart" }: { initialTab?: Works
           </main>
         </div>
       )}
+
+      <IndicatorGuideModal
+        open={guideOpen}
+        onClose={() => setGuideOpen(false)}
+        availableBars={realBars.length}
+        activeOverlayIds={activeOverlayIds}
+        activeOscillatorId={activeOscillatorId}
+        onToggleOverlay={toggleOverlayId}
+        onSelectOscillator={setActiveOscillatorId}
+        initialFocusId={guideFocusId}
+      />
     </div>
   );
 }

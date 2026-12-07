@@ -212,5 +212,6 @@ export interface OhlcBar {
   volume: number;
   value?: number;
   prevClose?: number;
-  isSimulated?: boolean;
+  vwap?: number | null;
+  isIndex?: boolean;
 }

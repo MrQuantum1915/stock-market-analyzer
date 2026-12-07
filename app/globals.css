@@ -63,6 +63,19 @@ body {
   color: var(--text-primary);
 }
 
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  select:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }

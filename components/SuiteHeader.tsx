@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Minus, Moon, Plus, Sun, Upload } from "lucide-react";
 import { useAppContext } from "./Providers";
+import { SelectMenu } from "./SelectMenu";
 import { UploadModal } from "./UploadModal";
 
 const NAV_ITEMS = [
@@ -72,18 +73,17 @@ export function SuiteHeader({
           {rightSlot}
 
           {sessions.length > 0 && (
-            <select
+            <SelectMenu
               value={activeSession?.tradeDate ?? ""}
-              onChange={(e) => setActiveDate(e.target.value)}
-              aria-label="Active trading session"
-              className="h-8 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 font-mono text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
-            >
-              {sessions.map((s) => (
-                <option key={s.tradeDate} value={s.tradeDate}>
-                  {s.displayDate}
-                </option>
-              ))}
-            </select>
+              onChange={setActiveDate}
+              ariaLabel="Active trading session"
+              align="right"
+              options={sessions.map((s) => ({
+                value: s.tradeDate,
+                label: s.displayDate,
+                badge: s.folderLabel,
+              }))}
+            />
           )}
 
           <button

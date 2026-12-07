@@ -1,4 +1,4 @@
-import type { OhlcBar, SecurityRecord } from "../bhavcopy/types";
+import type { OhlcBar } from "../bhavcopy/types";
 
 export interface IndicatorPoint {
   time: string;
@@ -53,7 +53,8 @@ export function computeBollingerBands(
   period = 20,
   stdMult = 2
 ): BollingerResult {
-  if (bars.length < period) return { upper: [], middle: [], lower: [] };
+  if (bars.length < period || period <= 0)
+    return { upper: [], middle: [], lower: [] };
   const upper: IndicatorPoint[] = [];
   const middle: IndicatorPoint[] = [];
   const lower: IndicatorPoint[] = [];
@@ -79,23 +80,27 @@ export function computeBollingerBands(
 export function computeDailyVWAP(bars: OhlcBar[]): IndicatorPoint[] {
   const out: IndicatorPoint[] = [];
   for (const bar of bars) {
-    if (bar.value && bar.value > 0 && bar.volume > 0) {
+    if (bar.isIndex) continue;
+    if (bar.vwap && bar.vwap > 0) {
       out.push({
         time: bar.time,
-        value: Number((bar.value / bar.volume).toFixed(4)),
+        value: Number(bar.vwap.toFixed(4)),
       });
-    } else if (bar.high > 0 && bar.low > 0) {
-      out.push({
-        time: bar.time,
-        value: Number(((bar.high + bar.low + bar.close) / 3).toFixed(4)),
-      });
+    } else if (bar.value && bar.value > 0 && bar.volume > 0) {
+      const ratio = bar.value / bar.volume;
+      if (bar.low > 0 && bar.high > 0 && ratio >= bar.low * 0.5 && ratio <= bar.high * 2) {
+        out.push({
+          time: bar.time,
+          value: Number(ratio.toFixed(4)),
+        });
+      }
     }
   }
   return out;
 }
 
 export function computeRSI(bars: OhlcBar[], period = 14): IndicatorPoint[] {
-  if (bars.length <= period) return [];
+  if (bars.length <= period || period <= 0) return [];
   let gainSum = 0;
   let lossSum = 0;
 
@@ -189,7 +194,7 @@ export function computeMACD(
 }
 
 export function computeATR(bars: OhlcBar[], period = 14): IndicatorPoint[] {
-  if (bars.length === 0) return [];
+  if (bars.length < period || period <= 0) return [];
   const trs: number[] = [];
   for (let i = 0; i < bars.length; i++) {
     const b = bars[i];
@@ -200,14 +205,6 @@ export function computeATR(bars: OhlcBar[], period = 14): IndicatorPoint[] {
       Math.abs(b.low - prevC)
     );
     trs.push(tr);
-  }
-
-  if (bars.length < period) {
-    // Return True Range values if fewer bars than period
-    return bars.map((b, idx) => ({
-      time: b.time,
-      value: Number(trs[idx].toFixed(4)),
-    }));
   }
 
   let sum = 0;
@@ -225,7 +222,7 @@ export function computeATR(bars: OhlcBar[], period = 14): IndicatorPoint[] {
 }
 
 export function computeOBV(bars: OhlcBar[]): IndicatorPoint[] {
-  if (bars.length === 0) return [];
+  if (bars.length < 2) return [];
   let obv = 0;
   const out: IndicatorPoint[] = [{ time: bars[0].time, value: 0 }];
   for (let i = 1; i < bars.length; i++) {
@@ -236,103 +233,13 @@ export function computeOBV(bars: OhlcBar[]): IndicatorPoint[] {
   return out;
 }
 
-function hashSeed(input: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < input.length; i++) {
-    h ^= input.charCodeAt(i);
-    h = Math.imul(h, 16777619);
+export function computeROC(bars: OhlcBar[], period = 12): IndicatorPoint[] {
+  if (bars.length <= period || period <= 0) return [];
+  const out: IndicatorPoint[] = [];
+  for (let i = period; i < bars.length; i++) {
+    const prev = bars[i - period].close;
+    const pct = prev > 0 ? ((bars[i].close - prev) / prev) * 100 : 0;
+    out.push({ time: bars[i].time, value: Number(pct.toFixed(2)) });
   }
-  return h >>> 0;
-}
-
-function createPrng(seed: number): () => number {
-  let state = seed || 1;
-  return () => {
-    state ^= state << 13;
-    state ^= state >>> 17;
-    state ^= state << 5;
-    return ((state >>> 0) % 1_000_000) / 1_000_000;
-  };
-}
-
-function previousTradingDays(isoDate: string, count: number): string[] {
-  const dates: string[] = [];
-  const cur = new Date(`${isoDate}T00:00:00Z`);
-  while (dates.length < count) {
-    cur.setUTCDate(cur.getUTCDate() - 1);
-    const day = cur.getUTCDay();
-    if (day === 0 || day === 6) continue;
-    dates.push(cur.toISOString().slice(0, 10));
-  }
-  return dates.reverse();
-}
-
-/**
- * Generates a deterministic simulated backfill strictly anchored to the
- * uploaded session's real Prev Close, OHLC, Volume, and 52-Week High/Low bounds
- * when only a single Bhavcopy date is loaded and the user enables preview mode.
- */
-export function buildSimulatedHistory(
-  record: SecurityRecord,
-  tradeDate: string,
-  days = 65
-): OhlcBar[] {
-  const pastDates = previousTradingDays(tradeDate, days - 1);
-  const rand = createPrng(hashSeed(`${record.id}:${tradeDate}`));
-  const anchorClose = record.prevClose > 0 ? record.prevClose : record.open;
-  const volBase = record.netTrdQty > 0 ? record.netTrdQty : 100000;
-  const dailyVol = Math.max(
-    0.008,
-    Math.min(0.035, record.intradayRangePct > 0 ? record.intradayRangePct / 100 : 0.018)
-  );
-  const minBound = record.low52w > 0 ? record.low52w * 0.98 : anchorClose * 0.65;
-  const maxBound = record.high52w > 0 ? record.high52w * 1.02 : anchorClose * 1.35;
-
-  // Walk backward from anchorClose so the day before tradeDate closes at anchorClose
-  const closes: number[] = new Array(pastDates.length);
-  let c = anchorClose;
-  for (let i = pastDates.length - 1; i >= 0; i--) {
-    closes[i] = c;
-    const shock = (rand() - 0.495) * 2 * dailyVol;
-    const nextPrev = c / (1 + shock);
-    c = Math.max(minBound, Math.min(maxBound, nextPrev));
-  }
-
-  const bars: OhlcBar[] = [];
-  for (let i = 0; i < pastDates.length; i++) {
-    const close = Number(closes[i].toFixed(2));
-    const prev = i > 0 ? closes[i - 1] : close * (1 + (rand() - 0.5) * 0.01);
-    const gap = (rand() - 0.5) * dailyVol * 0.4;
-    const open = Number((prev * (1 + gap)).toFixed(2));
-    const wickUp = Math.abs(rand() * dailyVol * 0.7);
-    const wickDn = Math.abs(rand() * dailyVol * 0.7);
-    const high = Number((Math.max(open, close) * (1 + wickUp)).toFixed(2));
-    const low = Number((Math.min(open, close) * (1 - wickDn)).toFixed(2));
-    const volume = Math.round(volBase * (0.55 + rand() * 0.95));
-    bars.push({
-      time: pastDates[i],
-      open,
-      high,
-      low,
-      close,
-      volume,
-      value: volume * ((open + high + low + close) / 4),
-      isSimulated: true,
-    });
-  }
-
-  // Final bar is the exact authentic uploaded session
-  bars.push({
-    time: tradeDate,
-    open: record.open,
-    high: record.high,
-    low: record.low,
-    close: record.close,
-    volume: record.netTrdQty,
-    value: record.netTrdVal,
-    prevClose: record.prevClose,
-    isSimulated: false,
-  });
-
-  return bars;
+  return out;
 }

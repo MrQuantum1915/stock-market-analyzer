@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Search } from "lucide-react";
 import type { SecurityRecord } from "@/lib/bhavcopy/types";
 import { fmtCr, fmtPct, fmtPrice } from "@/lib/format";
+import { SelectMenu } from "./SelectMenu";
 
 export type SegmentFilter =
   | "ALL"
@@ -128,39 +129,41 @@ export function SecurityListRail({
         </div>
 
         <div className="grid grid-cols-2 gap-1.5">
-          <select
+          <SelectMenu
             value={segment}
-            onChange={(e) => {
-              setSegment(e.target.value as SegmentFilter);
+            onChange={(val) => {
+              setSegment(val as SegmentFilter);
               setLimit(120);
             }}
-            aria-label="Segment filter"
-            className="h-8 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
-          >
-            <option value="ALL">All ({securities.length})</option>
-            <option value="INDEX">Indices</option>
-            <option value="NIFTY_50">Nifty 50</option>
-            <option value="NIFTY_NEXT_50">Nifty Next 50</option>
-            <option value="EQUITY">Equities (EQ)</option>
-            <option value="ETF">ETFs</option>
-            <option value="SME">SME</option>
-            <option value="HL">52W High / Low</option>
-            <option value="BAND">Price Bands</option>
-          </select>
+            ariaLabel="Segment filter"
+            options={[
+              { value: "ALL", label: "All", badge: String(securities.length) },
+              { value: "INDEX", label: "Indices" },
+              { value: "NIFTY_50", label: "Nifty 50" },
+              { value: "NIFTY_NEXT_50", label: "Nifty Next 50" },
+              { value: "EQUITY", label: "Equities (EQ)" },
+              { value: "ETF", label: "ETFs" },
+              { value: "SME", label: "SME" },
+              { value: "HL", label: "52W High / Low" },
+              { value: "BAND", label: "Price Bands" },
+            ]}
+          />
 
-          <select
+          <SelectMenu
             value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as SortKey)}
-            aria-label="Sort order"
-            className="h-8 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
-          >
-            <option value="turnover">Sort: Turnover</option>
-            <option value="changePctDesc">Sort: Gainers %</option>
-            <option value="changePctAsc">Sort: Losers %</option>
-            <option value="mcap">Sort: MCap</option>
-            <option value="trades">Sort: Trades</option>
-            <option value="ibs">Sort: IBS</option>
-          </select>
+            onChange={(val) => setSortBy(val as SortKey)}
+            prefix="Sort:"
+            align="right"
+            ariaLabel="Sort order"
+            options={[
+              { value: "turnover", label: "Turnover" },
+              { value: "changePctDesc", label: "Gainers %" },
+              { value: "changePctAsc", label: "Losers %" },
+              { value: "mcap", label: "Market Cap" },
+              { value: "trades", label: "Trades" },
+              { value: "ibs", label: "IBS" },
+            ]}
+          />
         </div>
       </div>
 

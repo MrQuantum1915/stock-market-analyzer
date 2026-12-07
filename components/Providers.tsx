@@ -22,6 +22,8 @@ import {
   saveSessionToDb,
 } from "@/lib/bhavcopy/storage";
 import type { BhavcopySession } from "@/lib/bhavcopy/types";
+import { BUILTIN_INDICATORS } from "@/lib/indicators/registry";
+import type { IndicatorDefinition } from "@/lib/indicators/types";
 
 export type ThemeMode = "light" | "dark";
 
@@ -32,7 +34,6 @@ export interface WorkspaceSettings {
   showLinkedFilings: boolean;
   showVolume: boolean;
   show52wLines: boolean;
-  enable60dPreview: boolean;
 }
 
 const DEFAULT_SETTINGS: WorkspaceSettings = {
@@ -42,7 +43,6 @@ const DEFAULT_SETTINGS: WorkspaceSettings = {
   showLinkedFilings: true,
   showVolume: true,
   show52wLines: false,
-  enable60dPreview: false,
 };
 
 interface AppContextValue {
@@ -58,6 +58,7 @@ interface AppContextValue {
     val: WorkspaceSettings[K]
   ) => void;
   resetSettings: () => void;
+  allIndicators: IndicatorDefinition[];
   sessions: BhavcopySession[];
   activeSession: BhavcopySession | null;
   activeDate: string;
@@ -165,6 +166,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
       return DEFAULT_SETTINGS;
     }
   }, [settingsJson]);
+
+  const allIndicators = BUILTIN_INDICATORS;
 
   const [sessions, setSessions] = useState<BhavcopySession[]>([]);
   const [activeDate, setActiveDate] = useState<string>("");
@@ -390,6 +393,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     settings,
     updateSetting,
     resetSettings,
+    allIndicators,
     sessions,
     activeSession,
     activeDate,

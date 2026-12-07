@@ -36,3 +36,43 @@ Retain qualifying friction even if it is later fixed or worked around; record th
 Before the final response, run one reporting pass. If candidates remain, run `npx --no-install next internal agent-feedback-instructions` once from the directory whose `package.json` declares `next` without piping or truncating its output. Follow its output or error guidance. If a network sandbox blocks it, retry with network access; if it still returns no output, continue normally.
 
 <!-- END:nextjs-agent-feedback -->
+
+## MarketBench Project Guide
+
+### Overview & Modular Suite Structure
+- **Framework**: Next.js `16.5.0` (App Router, Turbopack, `cacheComponents: true`, `partialPrefetching: true`), React `19.3.1`, TypeScript, Tailwind CSS v4, `pnpm`.
+- **Routes**:
+  - `/` (`app/page.tsx`): Suite launcher & active Bhavcopy session summary.
+  - `/tools/bhavcopy` (`app/tools/bhavcopy/page.tsx`): Main Bhavcopy Analyser (`components/BhavcopyWorkspace.tsx`).
+  - `/api/sample-bhavcopy` (`app/api/sample-bhavcopy/route.ts`): Reads `../PR041226` CSV/TXT files on demand (uses `/*turbopackIgnore: true*/` on `fs` calls; touches `request.url` for Cache Components).
+- **Adding a New Tool**: Create `app/tools/<slug>/page.tsx`, register it in `lib/tools-registry.ts` (`SUITE_TOOLS`), and link it in `components/SuiteHeader.tsx` (`NAV_ITEMS`).
+
+### Core Architecture & Key Files
+- **Shared App State (`components/Providers.tsx`)**:
+  - Persists **Theme** (`mb-theme`: `light` | `dark`), **UI Scale** (`mb-ui-scale`: `0.85`–`1.30`, default `1.0` Medium via `document.documentElement.style.fontSize = 16 * uiScale`), and **Workspace Settings** (`mb-bhavcopy-settings`) via `useSyncExternalStore` (avoid `setState` inside `useEffect` — ESLint `react-hooks/set-state-in-effect` is active).
+  - Holds uploaded `BhavcopySession[]` hydrated from `IndexedDB` (`lib/bhavcopy/storage.ts`), falling back to `/api/sample-bhavcopy` when empty.
+- **NSE PR Bhavcopy Ingestion & Parsing**:
+  - `lib/bhavcopy/types.ts`: Domain types (`SecurityRecord`, `BhavcopySession`, `OhlcBar`).
+  - `lib/bhavcopy/ingest.ts`: Extracts multi-ZIP archives (`jszip`), folders (`webkitdirectory`), or dropped directories, automatically grouping files by NSE trade date (`DDMMYYYY` / `PRddmmyy`) into `BhavcopyBundleInput[]`.
+  - `lib/bhavcopy/parser.ts`: Parses `pd*.csv`, `pr*.csv`, `mcap*.csv`, `gl*.csv`, `hl*.csv`, `bh*.csv`, `tt*.csv`, `etf*.csv`, `sme*.csv`, `corpbond*.csv`, `bc*.csv`, `an*.txt`, `bm*.txt`. Note: `pd*.csv` includes indices (`mkt === "Y" && indSec === "Y" && !symbol`) whose `NET_TRDVAL`/`NET_TRDQTY` represent market-wide turnover—never compute `vwap` for index rows.
+- **Indicators (Extensible Registry — Real Data Only)**:
+  - **No simulated/synthetic data**: If `bars.length < indicator.minBars`, `CandlestickChart.tsx` shows an honest warning banner instead of fabricating bars.
+  - `lib/indicators/types.ts` & `lib/indicators/technicals.ts`: Pure TypeScript calculations (`computeSMA`, `computeEMA`, `computeBollingerBands`, `computeDailyVWAP`, `computeRSI`, `computeMACD`, `computeATR`, `computeOBV`, `computeROC`).
+  - `lib/indicators/registry.ts`: Register new built-in or custom indicators using `defineIndicator(...)` inside `BUILTIN_INDICATORS`. `BhavcopyWorkspace`, `CandlestickChart`, dropdown menus, insufficient-data warnings, and `IndicatorGuideModal.tsx` read dynamically from `BUILTIN_INDICATORS`.
+- **Charting & Interactive Drawing Tools (`lightweight-charts@^5.3.0`)**:
+  - `components/CandlestickChart.tsx`: Uses `createChart` + `addSeries(CandlestickSeries | LineSeries | HistogramSeries, ..., paneIndex)`. Never import `fancy-canvas` directly (use `Parameters<IPrimitivePaneRenderer["draw"]>[0]`).
+  - `lib/chart-drawings/types.ts` & `lib/chart-drawings/primitive.ts`: Custom `ISeriesPrimitive` drawing engine (`trendline`, `ray`, `hline`, `rect`, `measure`, `fib`) rendered inside TradingView's canvas pass and persisted per `security.id` in `localStorage` (`mb-chart-drawings-v1`).
+- **UI, Theme & Styling Rules**:
+  - Design tokens live in `app/globals.css`. Avoid blue accents/selection in Dark Mode: `.dark` uses crisp monochrome (`--sel-bg: #ffffff`, `--sel-fg: #09090b`, `--accent: #ffffff`); Light Mode uses `--sel-bg: #111318`, `--sel-fg: #ffffff`.
+  - Keep non-colliding chart overlay colors: `SMA 20` (`#0284c7`/`#38bdf8`), `SMA 50` (`#9333ea`/`#c084fc`), `EMA 9` (`#0891b2`/`#22d3ee`), `EMA 21` (`#db2777`/`#f472b6`), `BB` (`#64748b`/`#9ca3af`), `VWAP` (`#d97706`/`#f59e0b`), and default drawings (`#111827`/`#ffffff`).
+  - Use `components/SelectMenu.tsx` for dropdowns instead of native `<select>`, and `rem`-based Tailwind sizes so `uiScale` scales everything proportionally.
+  - Offline/sandbox builds must not depend on `next/font/google` network fetches; system/CSS font variables are configured in `app/globals.css`.
+- **Automation Reference**:
+  - `docs/NSE_AUTO_FETCH_PLAN.md` documents the planned (unimplemented) automated daily NSE ingestion architecture.
+
+### Verification Commands
+Run from `stock-market-analyzer/`:
+```bash
+./node_modules/.bin/next typegen && ./node_modules/.bin/tsc --noEmit && ./node_modules/.bin/eslint . && ./node_modules/.bin/next build
+```
+

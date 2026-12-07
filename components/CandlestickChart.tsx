@@ -16,6 +16,7 @@ import {
   type Time,
 } from "lightweight-charts";
 import {
+  AlertTriangle,
   ArrowUpRight,
   Eraser,
   GitCommitHorizontal,
@@ -28,16 +29,10 @@ import {
   Undo2,
 } from "lucide-react";
 import type { OhlcBar, SecurityRecord } from "@/lib/bhavcopy/types";
-import {
-  computeATR,
-  computeBollingerBands,
-  computeDailyVWAP,
-  computeEMA,
-  computeMACD,
-  computeOBV,
-  computeRSI,
-  computeSMA,
-} from "@/lib/indicators/technicals";
+import type {
+  IndicatorDefinition,
+  IndicatorSeriesOutput,
+} from "@/lib/indicators/types";
 import {
   coordinateToAnchor,
   findDrawingAtPoint,
@@ -50,24 +45,21 @@ import { ChartDrawingsPrimitive } from "@/lib/chart-drawings/primitive";
 import { fmtCompactQty, fmtPrice } from "@/lib/format";
 import { useAppContext } from "./Providers";
 
-export type OverlayKey =
-  | "sma20"
-  | "sma50"
-  | "ema9"
-  | "ema21"
-  | "bb"
-  | "vwap"
-  | "volume"
-  | "levels52w";
-
-export type OscillatorType = "none" | "rsi" | "macd" | "atr" | "obv";
-
 interface CandlestickChartProps {
   security: SecurityRecord;
   bars: OhlcBar[];
-  overlays: Record<OverlayKey, boolean>;
-  oscillator: OscillatorType;
-  isDemoHistory: boolean;
+  indicators: IndicatorDefinition[];
+  activeOverlayIds: string[];
+  activeOscillatorId: string;
+  showVolume: boolean;
+  show52wLines: boolean;
+}
+
+interface LegendIndicatorItem {
+  id: string;
+  label: string;
+  value: number;
+  color: string;
 }
 
 interface CrosshairLegend {
@@ -77,16 +69,7 @@ interface CrosshairLegend {
   low: number;
   close: number;
   volume: number;
-  sma20?: number;
-  sma50?: number;
-  ema9?: number;
-  ema21?: number;
-  vwap?: number;
-  rsi?: number;
-  macd?: number;
-  macdSignal?: number;
-  atr?: number;
-  obv?: number;
+  indicators: LegendIndicatorItem[];
 }
 
 const DRAWING_TOOLS: {
@@ -103,14 +86,24 @@ const DRAWING_TOOLS: {
   { id: "fib", label: "Fib Retracement", icon: SlidersHorizontal },
 ];
 
+function toLineStyle(style?: "solid" | "dashed" | "dotted"): LineStyle {
+  if (style === "dashed") return LineStyle.Dashed;
+  if (style === "dotted") return LineStyle.Dotted;
+  return LineStyle.Solid;
+}
+
 export function CandlestickChart({
   security,
   bars,
-  overlays,
-  oscillator,
-  isDemoHistory,
+  indicators,
+  activeOverlayIds,
+  activeOscillatorId,
+  showVolume,
+  show52wLines,
 }: CandlestickChartProps) {
-  const { theme, uiScale } = useAppContext();
+  const { theme, uiScale, setUploadOpen } = useAppContext();
+  const isDark = theme === "dark";
+
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const candleSeriesRef = useRef<ISeriesApi<SeriesType, Time> | null>(null);
@@ -126,7 +119,6 @@ export function CandlestickChart({
   );
   const [prevSecurityId, setPrevSecurityId] = useState(security.id);
 
-  // Sync drawings state when switching security without useEffect setState
   if (prevSecurityId !== security.id) {
     setPrevSecurityId(security.id);
     setDrawings(loadDrawingsForSecurity(security.id));
@@ -150,50 +142,79 @@ export function CandlestickChart({
     [security.id]
   );
 
-  const computed = useMemo(() => {
-    const sma20 = overlays.sma20 ? computeSMA(bars, 20) : [];
-    const sma50 = overlays.sma50 ? computeSMA(bars, 50) : [];
-    const ema9 = overlays.ema9 ? computeEMA(bars, 9) : [];
-    const ema21 = overlays.ema21 ? computeEMA(bars, 21) : [];
-    const bb = overlays.bb
-      ? computeBollingerBands(bars, 20, 2)
-      : { upper: [], middle: [], lower: [] };
-    const vwap = overlays.vwap ? computeDailyVWAP(bars) : [];
-    const rsi = oscillator === "rsi" ? computeRSI(bars, 14) : [];
-    const macd = oscillator === "macd" ? computeMACD(bars, 12, 26, 9) : [];
-    const atr = oscillator === "atr" ? computeATR(bars, 14) : [];
-    const obv = oscillator === "obv" ? computeOBV(bars) : [];
+  // Compute active indicators via registry
+  const { overlaySeries, oscillatorSeries, insufficientIndicators } = useMemo(() => {
+    const enabledOverlays = indicators.filter(
+      (ind) => ind.placement === "overlay" && activeOverlayIds.includes(ind.id)
+    );
+    const activeOsc =
+      activeOscillatorId !== "none"
+        ? indicators.find(
+            (ind) =>
+              ind.placement === "oscillator" && ind.id === activeOscillatorId
+          ) ?? null
+        : null;
 
-    return { sma20, sma50, ema9, ema21, bb, vwap, rsi, macd, atr, obv };
-  }, [bars, overlays, oscillator]);
+    const insufficient: IndicatorDefinition[] = [];
+    const oSeries: IndicatorSeriesOutput[] = [];
+    const oscSeries: IndicatorSeriesOutput[] = [];
+
+    for (const ind of enabledOverlays) {
+      if (bars.length < ind.minBars) {
+        insufficient.push(ind);
+      } else {
+        oSeries.push(...ind.compute(bars, isDark));
+      }
+    }
+
+    if (activeOsc) {
+      if (bars.length < activeOsc.minBars) {
+        insufficient.push(activeOsc);
+      } else {
+        oscSeries.push(...activeOsc.compute(bars, isDark));
+      }
+    }
+
+    return {
+      overlaySeries: oSeries,
+      oscillatorSeries: oscSeries,
+      insufficientIndicators: insufficient,
+    };
+  }, [indicators, activeOverlayIds, activeOscillatorId, bars, isDark]);
+
+  // Index computed series by time for fast crosshair readout
+  const seriesTimeMaps = useMemo(() => {
+    const all = [...overlaySeries, ...oscillatorSeries].filter(
+      (s) => s.showInLegend !== false && s.data.length > 0
+    );
+    return all.map((s) => ({
+      id: s.id,
+      label: s.label,
+      color: isDark ? s.colorDark : s.colorLight,
+      byTime: new Map(s.data.map((pt) => [pt.time, pt.value])),
+    }));
+  }, [overlaySeries, oscillatorSeries, isDark]);
 
   const latestLegend = useMemo<CrosshairLegend | null>(() => {
     if (bars.length === 0) return null;
     const last = bars[bars.length - 1];
-    const t = last.time;
-    const pick = (arr: { time: string; value: number }[]) =>
-      arr.find((x) => x.time === t)?.value;
-    const m = computed.macd.find((x) => x.time === t);
-
+    const items: LegendIndicatorItem[] = [];
+    for (const s of seriesTimeMaps) {
+      const val = s.byTime.get(last.time);
+      if (val !== undefined) {
+        items.push({ id: s.id, label: s.label, value: val, color: s.color });
+      }
+    }
     return {
-      time: t,
+      time: last.time,
       open: last.open,
       high: last.high,
       low: last.low,
       close: last.close,
       volume: last.volume,
-      sma20: pick(computed.sma20),
-      sma50: pick(computed.sma50),
-      ema9: pick(computed.ema9),
-      ema21: pick(computed.ema21),
-      vwap: pick(computed.vwap),
-      rsi: pick(computed.rsi),
-      macd: m?.macd,
-      macdSignal: m?.signal ?? undefined,
-      atr: pick(computed.atr),
-      obv: pick(computed.obv),
+      indicators: items,
     };
-  }, [bars, computed]);
+  }, [bars, seriesTimeMaps]);
 
   const [hovered, setHovered] = useState<CrosshairLegend | null>(null);
   const legend = hovered ?? latestLegend;
@@ -203,21 +224,15 @@ export function CandlestickChart({
     const el = containerRef.current;
     if (!el) return;
 
-    const isDark = theme === "dark";
     const bg = isDark ? "#111114" : "#ffffff";
     const textColor = isDark ? "#c4c4cc" : "#4b5563";
     const gridColor = isDark ? "#1c1c22" : "#f0f2f5";
     const borderColor = isDark ? "#27272f" : "#e2e5ea";
     const upColor = isDark ? "#22c55e" : "#15803d";
     const downColor = isDark ? "#ef4444" : "#dc2626";
-    const primaryLineColor = isDark ? "#f4f4f5" : "#2563eb";
+    const neutralRefColor = isDark ? "#71717a" : "#9ca3af";
 
-    const hasSubPane =
-      (oscillator === "rsi" && computed.rsi.length > 0) ||
-      (oscillator === "macd" && computed.macd.length > 0) ||
-      (oscillator === "atr" && computed.atr.length > 0) ||
-      (oscillator === "obv" && computed.obv.length > 0);
-
+    const hasSubPane = oscillatorSeries.some((s) => s.data.length > 0);
     const initialW = Math.max(280, el.clientWidth);
     const initialH = Math.max(260, el.clientHeight || (hasSubPane ? 420 : 340));
 
@@ -253,7 +268,7 @@ export function CandlestickChart({
         borderColor,
         scaleMargins: {
           top: 0.08,
-          bottom: overlays.volume ? 0.2 : 0.08,
+          bottom: showVolume ? 0.2 : 0.08,
         },
       },
       timeScale: {
@@ -290,7 +305,10 @@ export function CandlestickChart({
       }))
     );
 
-    candleSeriesRef.current = candleSeries as unknown as ISeriesApi<SeriesType, Time>;
+    candleSeriesRef.current = candleSeries as unknown as ISeriesApi<
+      SeriesType,
+      Time
+    >;
 
     const primitive = new ChartDrawingsPrimitive();
     candleSeries.attachPrimitive(primitive);
@@ -299,7 +317,7 @@ export function CandlestickChart({
     if (security.prevClose > 0) {
       candleSeries.createPriceLine({
         price: security.prevClose,
-        color: isDark ? "#6b7280" : "#9ca3af",
+        color: neutralRefColor,
         lineWidth: 1,
         lineStyle: LineStyle.Dashed,
         axisLabelVisible: true,
@@ -307,7 +325,11 @@ export function CandlestickChart({
       });
     }
 
-    if (security.vwap && overlays.vwap && bars.length <= 3) {
+    if (
+      security.vwap &&
+      activeOverlayIds.includes("vwap") &&
+      bars.length <= 3
+    ) {
       candleSeries.createPriceLine({
         price: security.vwap,
         color: "#d97706",
@@ -318,7 +340,7 @@ export function CandlestickChart({
       });
     }
 
-    if (overlays.levels52w) {
+    if (show52wLines) {
       if (security.high52w > 0) {
         candleSeries.createPriceLine({
           price: security.high52w,
@@ -341,7 +363,7 @@ export function CandlestickChart({
       }
     }
 
-    if (overlays.volume && bars.some((b) => b.volume > 0)) {
+    if (showVolume && bars.some((b) => b.volume > 0)) {
       const volSeries = chart.addSeries(
         HistogramSeries,
         {
@@ -363,7 +385,7 @@ export function CandlestickChart({
           color:
             b.close >= b.open
               ? isDark
-                ? "rgba(16, 185, 129, 0.28)"
+                ? "rgba(34, 197, 94, 0.28)"
                 : "rgba(21, 128, 61, 0.22)"
               : isDark
                 ? "rgba(239, 68, 68, 0.28)"
@@ -372,127 +394,72 @@ export function CandlestickChart({
       );
     }
 
-    const addLineOverlay = (
-      data: { time: string; value: number }[],
-      color: string,
-      lineStyle = LineStyle.Solid,
-      lineWidth: 1 | 2 = 1
+    const renderIndicatorSeries = (
+      seriesList: IndicatorSeriesOutput[],
+      paneIdx: number
     ) => {
-      if (data.length === 0) return;
-      const s = chart.addSeries(
-        LineSeries,
-        {
-          color,
-          lineWidth,
-          lineStyle,
-          priceLineVisible: false,
-          lastValueVisible: true,
-          crosshairMarkerVisible: true,
-        },
-        0
-      );
-      s.setData(data.map((d) => ({ time: d.time as Time, value: d.value })));
+      for (const s of seriesList) {
+        if (s.data.length === 0) continue;
+        // Skip 1-point line series for VWAP when already drawn as priceLine
+        if (s.id === "vwap" && bars.length <= 1) continue;
+
+        const color = isDark ? s.colorDark : s.colorLight;
+        if (s.kind === "histogram") {
+          const hist = chart.addSeries(
+            HistogramSeries,
+            { priceLineVisible: false },
+            paneIdx
+          );
+          hist.setData(
+            s.data.map((d) => ({
+              time: d.time as Time,
+              value: d.value,
+              color: d.color ?? color,
+            }))
+          );
+        } else {
+          const line = chart.addSeries(
+            LineSeries,
+            {
+              color,
+              lineWidth: s.lineWidth ?? 2,
+              lineStyle: toLineStyle(s.lineStyle),
+              priceLineVisible: false,
+              lastValueVisible: paneIdx === 0,
+              crosshairMarkerVisible: true,
+            },
+            paneIdx
+          );
+          line.setData(
+            s.data.map((d) => ({ time: d.time as Time, value: d.value }))
+          );
+          if (s.referenceLines) {
+            for (const ref of s.referenceLines) {
+              line.createPriceLine({
+                price: ref.price,
+                color:
+                  ref.tone === "bull"
+                    ? upColor
+                    : ref.tone === "bear"
+                      ? downColor
+                      : neutralRefColor,
+                lineWidth: 1,
+                lineStyle: LineStyle.Dashed,
+                axisLabelVisible: true,
+                title: ref.title,
+              });
+            }
+          }
+        }
+      }
     };
 
-    if (overlays.sma20) addLineOverlay(computed.sma20, primaryLineColor, LineStyle.Solid, 2);
-    if (overlays.sma50) addLineOverlay(computed.sma50, "#9333ea", LineStyle.Solid, 2);
-    if (overlays.ema9) addLineOverlay(computed.ema9, "#d97706", LineStyle.Solid, 1);
-    if (overlays.ema21) addLineOverlay(computed.ema21, "#db2777", LineStyle.Solid, 1);
-    if (overlays.vwap && bars.length > 1)
-      addLineOverlay(computed.vwap, "#ca8a04", LineStyle.Dotted, 2);
-    if (overlays.bb && computed.bb.upper.length > 0) {
-      addLineOverlay(computed.bb.upper, "#64748b", LineStyle.Dashed, 1);
-      addLineOverlay(computed.bb.middle, "#94a3b8", LineStyle.Dotted, 1);
-      addLineOverlay(computed.bb.lower, "#64748b", LineStyle.Dashed, 1);
-    }
-
-    if (oscillator === "rsi" && computed.rsi.length > 0) {
-      const rsiSeries = chart.addSeries(
-        LineSeries,
-        { color: primaryLineColor, lineWidth: 2, priceLineVisible: false },
-        1
-      );
-      rsiSeries.setData(
-        computed.rsi.map((d) => ({ time: d.time as Time, value: d.value }))
-      );
-      rsiSeries.createPriceLine({
-        price: 70,
-        color: downColor,
-        lineWidth: 1,
-        lineStyle: LineStyle.Dashed,
-        axisLabelVisible: true,
-        title: "70",
-      });
-      rsiSeries.createPriceLine({
-        price: 30,
-        color: upColor,
-        lineWidth: 1,
-        lineStyle: LineStyle.Dashed,
-        axisLabelVisible: true,
-        title: "30",
-      });
-    } else if (oscillator === "macd" && computed.macd.length > 0) {
-      const macdHist = chart.addSeries(
-        HistogramSeries,
-        { priceLineVisible: false },
-        1
-      );
-      macdHist.setData(
-        computed.macd
-          .filter((d) => d.histogram !== null)
-          .map((d) => ({
-            time: d.time as Time,
-            value: d.histogram as number,
-            color:
-              (d.histogram ?? 0) >= 0
-                ? isDark
-                  ? "rgba(16, 185, 129, 0.55)"
-                  : "rgba(21, 128, 61, 0.5)"
-                : isDark
-                  ? "rgba(239, 68, 68, 0.55)"
-                  : "rgba(220, 38, 38, 0.5)",
-          }))
-      );
-      const macdLine = chart.addSeries(
-        LineSeries,
-        { color: primaryLineColor, lineWidth: 2, priceLineVisible: false },
-        1
-      );
-      macdLine.setData(
-        computed.macd.map((d) => ({ time: d.time as Time, value: d.macd }))
-      );
-      const signalLine = chart.addSeries(
-        LineSeries,
-        { color: "#d97706", lineWidth: 1, priceLineVisible: false },
-        1
-      );
-      signalLine.setData(
-        computed.macd
-          .filter((d) => d.signal !== null)
-          .map((d) => ({ time: d.time as Time, value: d.signal as number }))
-      );
-    } else if (oscillator === "atr" && computed.atr.length > 0) {
-      const atrSeries = chart.addSeries(
-        LineSeries,
-        { color: "#d97706", lineWidth: 2, priceLineVisible: false },
-        1
-      );
-      atrSeries.setData(
-        computed.atr.map((d) => ({ time: d.time as Time, value: d.value }))
-      );
-    } else if (oscillator === "obv" && computed.obv.length > 0) {
-      const obvSeries = chart.addSeries(
-        LineSeries,
-        { color: "#0891b2", lineWidth: 2, priceLineVisible: false },
-        1
-      );
-      obvSeries.setData(
-        computed.obv.map((d) => ({ time: d.time as Time, value: d.value }))
-      );
-    }
-
-    if (hasSubPane && chart.panes().length > 1) {
-      chart.panes()[1].setHeight(Math.min(130, Math.floor(initialH * 0.28)));
+    renderIndicatorSeries(overlaySeries, 0);
+    if (hasSubPane) {
+      renderIndicatorSeries(oscillatorSeries, 1);
+      if (chart.panes().length > 1) {
+        chart.panes()[1].setHeight(Math.min(130, Math.floor(initialH * 0.28)));
+      }
     }
 
     if (bars.length > 1) {
@@ -500,18 +467,6 @@ export function CandlestickChart({
     }
 
     const barByTime = new Map(bars.map((b) => [b.time, b]));
-    const valMap = (arr: { time: string; value: number }[]) =>
-      new Map(arr.map((x) => [x.time, x.value]));
-    const sma20Map = valMap(computed.sma20);
-    const sma50Map = valMap(computed.sma50);
-    const ema9Map = valMap(computed.ema9);
-    const ema21Map = valMap(computed.ema21);
-    const vwapMap = valMap(computed.vwap);
-    const rsiMap = valMap(computed.rsi);
-    const atrMap = valMap(computed.atr);
-    const obvMap = valMap(computed.obv);
-    const macdMap = new Map(computed.macd.map((m) => [m.time, m]));
-
     chart.subscribeCrosshairMove((param: MouseEventParams<Time>) => {
       if (!param.time) {
         setHovered(null);
@@ -523,7 +478,13 @@ export function CandlestickChart({
         setHovered(null);
         return;
       }
-      const m = macdMap.get(timeStr);
+      const items: LegendIndicatorItem[] = [];
+      for (const s of seriesTimeMaps) {
+        const val = s.byTime.get(timeStr);
+        if (val !== undefined) {
+          items.push({ id: s.id, label: s.label, value: val, color: s.color });
+        }
+      }
       setHovered({
         time: timeStr,
         open: bar.open,
@@ -531,16 +492,7 @@ export function CandlestickChart({
         low: bar.low,
         close: bar.close,
         volume: bar.volume,
-        sma20: sma20Map.get(timeStr),
-        sma50: sma50Map.get(timeStr),
-        ema9: ema9Map.get(timeStr),
-        ema21: ema21Map.get(timeStr),
-        vwap: vwapMap.get(timeStr),
-        rsi: rsiMap.get(timeStr),
-        macd: m?.macd,
-        macdSignal: m?.signal ?? undefined,
-        atr: atrMap.get(timeStr),
-        obv: obvMap.get(timeStr),
+        indicators: items,
       });
     });
 
@@ -563,21 +515,31 @@ export function CandlestickChart({
       chart.remove();
       chartRef.current = null;
     };
-  }, [bars, computed, oscillator, overlays, security, theme, uiScale]);
+  }, [
+    bars,
+    overlaySeries,
+    oscillatorSeries,
+    seriesTimeMaps,
+    activeOverlayIds,
+    showVolume,
+    show52wLines,
+    security,
+    isDark,
+    uiScale,
+  ]);
 
-  // Push drawing state updates into primitive without recreating chart
+  // Push drawing state updates without recreating chart
   useEffect(() => {
     primitiveRef.current?.setState({
       drawings,
       draft,
       selectedId: selectedDrawingId,
       bars,
-      isDark: theme === "dark",
+      isDark,
       uiScale,
     });
-  }, [drawings, draft, selectedDrawingId, bars, theme, uiScale]);
+  }, [drawings, draft, selectedDrawingId, bars, isDark, uiScale]);
 
-  // Toggle pan/zoom lock while actively placing or dragging drawings
   useEffect(() => {
     const chart = chartRef.current;
     if (!chart) return;
@@ -588,7 +550,6 @@ export function CandlestickChart({
     });
   }, [activeTool]);
 
-  // Keyboard shortcuts: Esc, Delete/Backspace, Undo
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const tag = document.activeElement?.tagName;
@@ -613,6 +574,19 @@ export function CandlestickChart({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [selectedDrawingId, commitDrawings]);
+
+  useEffect(() => {
+    const onWindowMouseUp = () => {
+      if (dragStateRef.current) {
+        dragStateRef.current = null;
+        if (activeTool === "cursor") {
+          chartRef.current?.applyOptions({ handleScroll: true, handleScale: true });
+        }
+      }
+    };
+    window.addEventListener("mouseup", onWindowMouseUp);
+    return () => window.removeEventListener("mouseup", onWindowMouseUp);
+  }, [activeTool]);
 
   const barTimeSet = useMemo(() => new Set(bars.map((b) => b.time)), [bars]);
 
@@ -661,10 +635,7 @@ export function CandlestickChart({
 
     if (activeTool === "hline") {
       const id = `drw-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-      commitDrawings((prev) => [
-        ...prev,
-        { id, type: "hline", p1: anchor },
-      ]);
+      commitDrawings((prev) => [...prev, { id, type: "hline", p1: anchor }]);
       setSelectedDrawingId(id);
       if (!e.shiftKey) setActiveTool("cursor");
       return;
@@ -726,12 +697,11 @@ export function CandlestickChart({
     }
   };
 
-  const isSingleSession = bars.length === 1;
   const barDirUp = legend ? legend.close >= legend.open : true;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-[var(--bg-surface)]">
-      {/* Compact OHLCV Legend */}
+      {/* Compact OHLCV + Indicator Legend */}
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 py-2 font-mono text-xs tabular-nums">
         {legend ? (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
@@ -768,55 +738,14 @@ export function CandlestickChart({
                 </span>
               </span>
             )}
-            {legend.sma20 !== undefined && (
-              <span className="text-blue-600 dark:text-white">
-                SMA20 {fmtPrice(legend.sma20)}
+            {legend.indicators.map((ind) => (
+              <span key={ind.id} style={{ color: ind.color }}>
+                {ind.label}{" "}
+                {ind.id === "obv"
+                  ? `${fmtCompactQty(Math.abs(ind.value))}${ind.value < 0 ? " (-)" : ""}`
+                  : fmtPrice(ind.value)}
               </span>
-            )}
-            {legend.sma50 !== undefined && (
-              <span className="text-purple-600 dark:text-purple-400">
-                SMA50 {fmtPrice(legend.sma50)}
-              </span>
-            )}
-            {legend.ema9 !== undefined && (
-              <span className="text-amber-600 dark:text-amber-400">
-                EMA9 {fmtPrice(legend.ema9)}
-              </span>
-            )}
-            {legend.ema21 !== undefined && (
-              <span className="text-pink-600 dark:text-pink-400">
-                EMA21 {fmtPrice(legend.ema21)}
-              </span>
-            )}
-            {legend.vwap !== undefined && (
-              <span className="text-yellow-700 dark:text-yellow-400">
-                VWAP {fmtPrice(legend.vwap)}
-              </span>
-            )}
-            {legend.rsi !== undefined && (
-              <span className="text-blue-600 dark:text-white">
-                RSI {legend.rsi.toFixed(1)}
-              </span>
-            )}
-            {legend.macd !== undefined && (
-              <span className="text-blue-600 dark:text-white">
-                MACD {legend.macd.toFixed(2)}
-                {legend.macdSignal !== undefined
-                  ? ` / ${legend.macdSignal.toFixed(2)}`
-                  : ""}
-              </span>
-            )}
-            {legend.atr !== undefined && (
-              <span className="text-amber-600 dark:text-amber-400">
-                {bars.length < 14 ? "TR" : "ATR"} {fmtPrice(legend.atr)}
-              </span>
-            )}
-            {legend.obv !== undefined && (
-              <span className="text-cyan-700 dark:text-cyan-400">
-                OBV {fmtCompactQty(Math.abs(legend.obv))}
-                {legend.obv < 0 ? " (-)" : ""}
-              </span>
-            )}
+            ))}
           </div>
         ) : (
           <span className="text-[var(--text-muted)]">No OHLC bars</span>
@@ -832,18 +761,36 @@ export function CandlestickChart({
                   : "Click start point"}
             </span>
           )}
-          {isDemoHistory && (
-            <span className="rounded border border-amber-500/40 px-1.5 py-0.5 text-amber-700 dark:text-amber-300">
-              60D Simulated Backfill
-            </span>
-          )}
-          {!isDemoHistory && isSingleSession && activeTool === "cursor" && (
+          {activeTool === "cursor" && (
             <span className="text-[var(--text-muted)]">
-              1 session · Import additional dates for multi-day series
+              {bars.length} {bars.length === 1 ? "session" : "sessions"} loaded
             </span>
           )}
         </div>
       </div>
+
+      {/* Honest Warning Banner when real data is insufficient for selected indicators */}
+      {insufficientIndicators.length > 0 && (
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-800 dark:text-amber-300">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+            <span>
+              Insufficient sessions for{" "}
+              {insufficientIndicators
+                .map((ind) => `${ind.name} (${bars.length}/${ind.minBars})`)
+                .join(", ")}
+              . Upload more daily NSE PR folders/ZIPs to compute them.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setUploadOpen(true)}
+            className="shrink-0 font-medium underline hover:opacity-80"
+          >
+            Import Dates
+          </button>
+        </div>
+      )}
 
       {/* Left Drawing Tool Rail + Chart Canvas */}
       <div className="flex min-h-0 flex-1 overflow-hidden">
