@@ -43,6 +43,7 @@ NSE_HOME_URL = "https://www.nseindia.com"
 NSE_REPORTS_URL = "https://www.nseindia.com/all-reports"
 NSE_HOLIDAY_URL = "https://www.nseindia.com/api/holiday-master?type=trading"
 PR_URL_TEMPLATE = "https://nsearchives.nseindia.com/archives/equities/bhavcopy/pr/PR{ddmmyy}.zip"
+DELIVERY_URL_TEMPLATE = "https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_{ddmmyyyy}.csv"
 UDIFF_URL_TEMPLATE = (
     "https://nsearchives.nseindia.com/content/cm/"
     "BhavCopy_NSE_CM_0_0_0_{yyyymmdd}_F_0000.csv.zip"
@@ -123,11 +124,32 @@ def validate_zip_bytes(data: bytes, kind: str) -> tuple[bool, str]:
     return True, "ok"
 
 
-def is_valid_existing_zip(path: Path, kind: str) -> bool:
+def validate_delivery_csv_bytes(data: bytes) -> tuple[bool, str]:
+    """Ensure bytes form a non-empty NSE sec_bhavdata_full CSV."""
+    if len(data) < 200:
+        return False, "Delivery CSV response too small"
+    head = data[:400].decode("utf-8", errors="replace").lstrip("\ufeff")
+    first_line = head.splitlines()[0].upper() if head else ""
+    if "SYMBOL" not in first_line or "DELIV_QTY" not in first_line or "DELIV_PER" not in first_line:
+        preview = first_line[:100]
+        return False, f"Not a valid delivery CSV (header: {preview!r})"
+    line_count = data.count(b"\n")
+    if line_count < 20:
+        return False, f"Delivery CSV has too few rows ({line_count})"
+    return True, "ok"
+
+
+def validate_payload_bytes(data: bytes, kind: str) -> tuple[bool, str]:
+    if kind == "delivery":
+        return validate_delivery_csv_bytes(data)
+    return validate_zip_bytes(data, kind)
+
+
+def is_valid_existing_file(path: Path, kind: str) -> bool:
     if not path.is_file() or path.stat().st_size < 64:
         return False
     try:
-        ok, _ = validate_zip_bytes(path.read_bytes(), kind)
+        ok, _ = validate_payload_bytes(path.read_bytes(), kind)
         return ok
     except OSError:
         return False
@@ -387,12 +409,17 @@ class NseSession:
     def get_archive(self, url: str, retries: int = 2) -> tuple[int, bytes, str]:
         self.warm()
         last_err = ""
+        accept_hdr = (
+            "text/csv,text/plain,*/*;q=0.8"
+            if url.lower().endswith(".csv")
+            else "application/zip,application/octet-stream,*/*;q=0.8"
+        )
         for attempt in range(retries + 1):
             try:
                 status, resp_headers, data = self._request_raw(
                     url,
                     headers={
-                        "Accept": "application/zip,application/octet-stream,*/*;q=0.8",
+                        "Accept": accept_hdr,
                         "Referer": NSE_REPORTS_URL,
                     },
                 )
@@ -440,6 +467,10 @@ def build_archive_spec(trade_date: dt.date, kind: str) -> tuple[str, str]:
         ddmmyy = trade_date.strftime("%d%m%y")
         filename = f"PR{ddmmyy}.zip"
         return filename, PR_URL_TEMPLATE.format(ddmmyy=ddmmyy)
+    if kind == "delivery":
+        ddmmyyyy = trade_date.strftime("%d%m%Y")
+        filename = f"sec_bhavdata_full_{ddmmyyyy}.csv"
+        return filename, DELIVERY_URL_TEMPLATE.format(ddmmyyyy=ddmmyyyy)
     if kind == "udiff":
         yyyymmdd = trade_date.strftime("%Y%m%d")
         filename = f"BhavCopy_NSE_CM_0_0_0_{yyyymmdd}_F_0000.csv.zip"
@@ -467,7 +498,12 @@ def run_download(args: argparse.Namespace) -> list[FetchResult]:
         all_dates = list(iter_dates(start_date, end_date))
 
     out_dir = Path(args.out).expanduser().resolve()
-    kinds = ["pr", "udiff"] if args.kind == "both" else [args.kind]
+    if args.kind == "both":
+        kinds = ["pr", "udiff"]
+    elif args.kind == "pr_delivery":
+        kinds = ["pr", "delivery"]
+    else:
+        kinds = [args.kind]
     log_stream = sys.stderr if args.json else sys.stdout
 
     def log(msg: str) -> None:
@@ -532,8 +568,8 @@ def run_download(args: argparse.Namespace) -> list[FetchResult]:
                 fname, url = build_archive_spec(day, kind)
                 dest_zip = out_dir / fname
 
-                if not args.overwrite and is_valid_existing_zip(dest_zip, kind):
-                    if args.extract:
+                if not args.overwrite and is_valid_existing_file(dest_zip, kind):
+                    if args.extract and dest_zip.suffix.lower() == ".zip":
                         extract_zip_file(dest_zip, out_dir / dest_zip.stem)
                     size = dest_zip.stat().st_size
                     results.append(
@@ -566,12 +602,12 @@ def run_download(args: argparse.Namespace) -> list[FetchResult]:
 
                 status_code, payload, err_msg = session.get_archive(url, retries=args.retries)
                 if status_code == 200:
-                    ok, reason = validate_zip_bytes(payload, kind)
+                    ok, reason = validate_payload_bytes(payload, kind)
                     if ok:
                         consecutive_blocks = 0
                         current_delay = max(0.0, args.delay)
                         write_atomic(dest_zip, payload)
-                        if args.extract:
+                        if args.extract and dest_zip.suffix.lower() == ".zip":
                             extract_zip_file(dest_zip, out_dir / dest_zip.stem)
                         results.append(
                             FetchResult(
@@ -673,9 +709,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--kind",
-        choices=("pr", "udiff", "both"),
-        default="pr",
-        help="Archive type: 'pr' (PRddmmyy.zip, used by MarketBench), 'udiff', or 'both' (default: pr).",
+        choices=("pr", "delivery", "pr_delivery", "udiff", "both"),
+        default="pr_delivery",
+        help=(
+            "Archive type: 'pr' (PRddmmyy.zip), 'delivery' (sec_bhavdata_full_*.csv), "
+            "'pr_delivery' (both PR zip and delivery CSV, default), 'udiff', or 'both' (pr+udiff)."
+        ),
     )
     parser.add_argument(
         "--extract",

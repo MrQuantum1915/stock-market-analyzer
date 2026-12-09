@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import type { OhlcBar, SecurityRecord } from "@/lib/bhavcopy/types";
 import type { ChartTimeframe } from "@/lib/bhavcopy/timeframe";
+import type { PriceLevel } from "@/lib/indicators/levels";
 import type {
   IndicatorDefinition,
   IndicatorSeriesOutput,
@@ -53,6 +54,7 @@ interface CandlestickChartProps {
   indicators: IndicatorDefinition[];
   activeOverlayIds: string[];
   activeOscillatorId: string;
+  levelLines?: PriceLevel[];
   showVolume: boolean;
   show52wLines: boolean;
 }
@@ -73,6 +75,8 @@ interface CrosshairLegend {
   low: number;
   close: number;
   volume: number;
+  deliveryQty?: number | null;
+  deliveryPct?: number | null;
   indicators: LegendIndicatorItem[];
 }
 
@@ -103,6 +107,7 @@ export function CandlestickChart({
   indicators,
   activeOverlayIds,
   activeOscillatorId,
+  levelLines = [],
   showVolume,
   show52wLines,
 }: CandlestickChartProps) {
@@ -222,6 +227,8 @@ export function CandlestickChart({
       low: last.low,
       close: last.close,
       volume: last.volume,
+      deliveryQty: last.deliveryQty,
+      deliveryPct: last.deliveryPct,
       indicators: items,
     };
   }, [bars, seriesTimeMaps]);
@@ -373,6 +380,60 @@ export function CandlestickChart({
       }
     }
 
+    for (const lvl of levelLines) {
+      let color = neutralRefColor;
+      let lineStyle = LineStyle.Dashed;
+      let lineWidth: 1 | 2 = 1;
+
+      switch (lvl.kind) {
+        case "swing_r":
+          color = downColor;
+          lineStyle = LineStyle.Dashed;
+          lineWidth = lvl.shortLabel === "SR1" ? 2 : 1;
+          break;
+        case "swing_s":
+          color = upColor;
+          lineStyle = LineStyle.Dashed;
+          lineWidth = lvl.shortLabel === "SS1" ? 2 : 1;
+          break;
+        case "pivot_r":
+          color = downColor;
+          lineStyle = LineStyle.Dotted;
+          break;
+        case "pivot_s":
+          color = upColor;
+          lineStyle = LineStyle.Dotted;
+          break;
+        case "cpr":
+          color = isDark ? "#a78bfa" : "#7c3aed";
+          lineStyle = LineStyle.Dotted;
+          break;
+        case "delivery":
+          color = isDark ? "#fb923c" : "#ea580c";
+          lineStyle = LineStyle.LargeDashed;
+          break;
+        case "pivot":
+        default:
+          color = isDark ? "#a1a1aa" : "#4b5563";
+          lineStyle = LineStyle.Dotted;
+          break;
+      }
+
+      const title =
+        lvl.touches && lvl.touches > 1
+          ? `${lvl.shortLabel} (${lvl.touches}x)`
+          : lvl.shortLabel;
+
+      candleSeries.createPriceLine({
+        price: lvl.price,
+        color,
+        lineWidth,
+        lineStyle,
+        axisLabelVisible: true,
+        title,
+      });
+    }
+
     if (showVolume && bars.some((b) => b.volume > 0)) {
       const volSeries = chart.addSeries(
         HistogramSeries,
@@ -504,6 +565,8 @@ export function CandlestickChart({
         low: bar.low,
         close: bar.close,
         volume: bar.volume,
+        deliveryQty: bar.deliveryQty,
+        deliveryPct: bar.deliveryPct,
         indicators: items,
       });
     });
@@ -534,6 +597,7 @@ export function CandlestickChart({
     oscillatorSeries,
     seriesTimeMaps,
     activeOverlayIds,
+    levelLines,
     showVolume,
     show52wLines,
     security,
@@ -713,7 +777,7 @@ export function CandlestickChart({
   const barDirUp = legend ? legend.close >= legend.open : true;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-[var(--bg-surface)]">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[var(--bg-surface)]">
       {/* Compact OHLCV + Indicator Legend */}
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 py-2 font-mono text-xs tabular-nums">
         {legend ? (
@@ -751,6 +815,16 @@ export function CandlestickChart({
                 <span className="text-[var(--text-muted)]">Vol </span>
                 <span className="text-[var(--text-primary)]">
                   {fmtCompactQty(legend.volume)}
+                </span>
+              </span>
+            )}
+            {legend.deliveryPct != null && (
+              <span>
+                <span className="text-[var(--text-muted)]">Del </span>
+                <span className="text-[var(--text-primary)]">
+                  {legend.deliveryQty != null
+                    ? `${fmtCompactQty(legend.deliveryQty)} (${legend.deliveryPct.toFixed(1)}%)`
+                    : `${legend.deliveryPct.toFixed(1)}%`}
                 </span>
               </span>
             )}
@@ -827,7 +901,7 @@ export function CandlestickChart({
       )}
 
       {/* Left Drawing Tool Rail + Chart Canvas */}
-      <div className="flex min-h-0 flex-1 overflow-hidden">
+      <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
         <div className="flex w-10 shrink-0 flex-col items-center gap-1 border-r border-[var(--border-subtle)] bg-[var(--bg-canvas)] py-2">
           {DRAWING_TOOLS.map((tool) => {
             const Icon = tool.icon;
@@ -907,7 +981,7 @@ export function CandlestickChart({
           onMouseDown={handleMouseDown}
           onMouseMove={handleMouseMove}
           onMouseUp={handleMouseUp}
-          className={`relative min-h-[260px] flex-1 ${
+          className={`relative min-h-[260px] min-w-0 flex-1 overflow-hidden ${
             activeTool !== "cursor" ? "cursor-crosshair" : ""
           }`}
         />

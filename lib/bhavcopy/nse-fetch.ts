@@ -13,6 +13,7 @@ const NSE_HOME_URL = "https://www.nseindia.com";
 const NSE_REPORTS_URL = "https://www.nseindia.com/all-reports";
 const NSE_HOLIDAY_URL = "https://www.nseindia.com/api/holiday-master?type=trading";
 const PR_URL_PREFIX = "https://nsearchives.nseindia.com/archives/equities/bhavcopy/pr";
+const DELIVERY_URL_PREFIX = "https://nsearchives.nseindia.com/products/content";
 
 const CHROME_UA =
   "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
@@ -63,11 +64,13 @@ export interface FetchRangeResult {
   summary: Record<FetchDateStatus, number>;
 }
 
-interface PendingDateSpec {
+interface DateArchiveSpec {
   iso: string;
   stem: string;
-  filename: string;
-  url: string;
+  prFilename: string;
+  prUrl: string;
+  deliveryFilename: string;
+  deliveryUrl: string;
 }
 
 interface PythonFetchReport {
@@ -101,12 +104,20 @@ function parseIsoUtcDate(iso: string): Date {
   return dt;
 }
 
-function formatPrFilename(iso: string): { stem: string; filename: string; url: string } {
+function buildDateSpec(iso: string): DateArchiveSpec {
   const [yyyy, mm, dd] = iso.split("-");
   const yy = yyyy.slice(2);
   const stem = `PR${dd}${mm}${yy}`;
-  const filename = `${stem}.zip`;
-  return { stem, filename, url: `${PR_URL_PREFIX}/${filename}` };
+  const prFilename = `${stem}.zip`;
+  const deliveryFilename = `sec_bhavdata_full_${dd}${mm}${yyyy}.csv`;
+  return {
+    iso,
+    stem,
+    prFilename,
+    prUrl: `${PR_URL_PREFIX}/${prFilename}`,
+    deliveryFilename,
+    deliveryUrl: `${DELIVERY_URL_PREFIX}/${deliveryFilename}`,
+  };
 }
 
 function parseNseHolidayDate(raw: string): string | null {
@@ -141,7 +152,10 @@ async function resolveArchiveDir(): Promise<string> {
 async function resolvePythonScript(): Promise<string | null> {
   const candidates = [
     path.resolve(/*turbopackIgnore: true*/ process.cwd(), "scripts/fetch_bhavcopy.py"),
-    path.resolve(/*turbopackIgnore: true*/ process.cwd(), "stock-market-analyzer/scripts/fetch_bhavcopy.py"),
+    path.resolve(
+      /*turbopackIgnore: true*/ process.cwd(),
+      "stock-market-analyzer/scripts/fetch_bhavcopy.py"
+    ),
   ];
   for (const scriptPath of candidates) {
     try {
@@ -154,27 +168,52 @@ async function resolvePythonScript(): Promise<string | null> {
   return null;
 }
 
-async function extractPrZip(
-  buf: Uint8Array,
-  stem: string
-): Promise<BhavcopyBundleInput> {
+async function extractPrZipFiles(buf: Uint8Array): Promise<RawBhavcopyFile[]> {
   if (buf.byteLength < 64 || buf[0] !== 0x50 || buf[1] !== 0x4b) {
     throw new Error("Response is not a valid ZIP archive");
   }
   const zip = await JSZip.loadAsync(buf);
+  const csvEntries = Object.values(zip.files).filter(
+    (entry) => !entry.dir && entry.name.toLowerCase().endsWith(".csv")
+  );
+  const hasPd = csvEntries.some((entry) => {
+    const base = entry.name.split("/").pop()?.toLowerCase() ?? "";
+    return base.startsWith("pd");
+  });
+
   const files: RawBhavcopyFile[] = [];
-  for (const entry of Object.values(zip.files)) {
-    if (entry.dir) continue;
-    const lower = entry.name.toLowerCase();
-    if (!lower.endsWith(".csv") && !lower.endsWith(".txt")) continue;
+  for (const entry of csvEntries) {
+    const base = entry.name.split("/").pop()?.toLowerCase() ?? "";
+    // Skip corporate actions (bc*) and redundant legacy pr* when pd* is present
+    if (/^bc\d{8}\.csv$/.test(base)) continue;
+    if (hasPd && /^pr\d{8}\.csv$/.test(base)) continue;
     const content = await entry.async("string");
     files.push({ name: entry.name, content });
   }
-  const hasCsv = files.some((f) => f.name.toLowerCase().endsWith(".csv"));
-  if (!hasCsv) {
+  if (files.length === 0) {
     throw new Error("ZIP archive does not contain Bhavcopy CSV files");
   }
-  return { folderLabel: stem, files };
+  return files;
+}
+
+function decodeAndValidateDeliveryCsv(buf: Uint8Array): string {
+  if (buf.byteLength < 200) {
+    throw new Error("Delivery CSV response too small");
+  }
+  const text = new TextDecoder("utf-8").decode(buf).replace(/^\uFEFF/, "");
+  const lines = text.split(/\r?\n/);
+  const header = (lines[0] ?? "").toUpperCase();
+  if (
+    !header.includes("SYMBOL") ||
+    !header.includes("DELIV_QTY") ||
+    !header.includes("DELIV_PER")
+  ) {
+    throw new Error("Response is not a valid delivery CSV");
+  }
+  if (lines.length < 20) {
+    throw new Error("Delivery CSV contains too few rows");
+  }
+  return text;
 }
 
 function parseRetryAfterMs(headerVal: string | null | undefined): number | null {
@@ -388,12 +427,13 @@ class NseFetchClient {
     return holidays;
   }
 
-  async getZip(
-    url: string
+  async getArchive(
+    url: string,
+    accept = "application/zip,application/octet-stream,*/*;q=0.8"
   ): Promise<{ status: number; body: Uint8Array; error?: string }> {
     await this.warm();
     const headers = {
-      Accept: "application/zip,application/octet-stream,*/*;q=0.8",
+      Accept: accept,
       Referer: NSE_REPORTS_URL,
     };
 
@@ -486,7 +526,7 @@ function emptySummary(): Record<FetchDateStatus, number> {
 }
 
 async function fetchPendingViaPython(
-  pending: PendingDateSpec[],
+  pending: DateArchiveSpec[],
   archiveDir: string,
   saveToDisk: boolean,
   overwriteCache: boolean
@@ -503,7 +543,9 @@ async function fetchPendingViaPython(
     tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "mb-bhavcopy-"));
     targetDir = tempDir;
   } else {
-    await fs.mkdir(/*turbopackIgnore: true*/ targetDir, { recursive: true }).catch(() => {});
+    await fs
+      .mkdir(/*turbopackIgnore: true*/ targetDir, { recursive: true })
+      .catch(() => {});
   }
 
   try {
@@ -514,7 +556,7 @@ async function fetchPendingViaPython(
       "--out",
       targetDir,
       "--kind",
-      "pr",
+      "pr_delivery",
       "--delay",
       "0.45",
       "--timeout",
@@ -525,12 +567,11 @@ async function fetchPendingViaPython(
     ];
     if (overwriteCache) args.push("--overwrite");
 
-    const timeoutMs = Math.min(90_000, 15_000 + pending.length * 5_000);
+    const timeoutMs = Math.min(110_000, 15_000 + pending.length * 7_000);
     const { stdout } = await execFileAsync("python3", args, {
       timeout: timeoutMs,
-      maxBuffer: 10 * 1024 * 1024,
-    }).catch((err: { stdout?: string; code?: string | number }) => {
-      // fetch_bhavcopy.py exits 1 when all attempted downloads fail, but still emits valid JSON on stdout
+      maxBuffer: 12 * 1024 * 1024,
+    }).catch((err: { stdout?: string }) => {
       if (typeof err.stdout === "string" && err.stdout.trim().startsWith("{")) {
         return { stdout: err.stdout };
       }
@@ -540,41 +581,80 @@ async function fetchPendingViaPython(
     const parsed = JSON.parse(stdout) as { results?: PythonFetchReport[] };
     if (!Array.isArray(parsed.results)) return null;
 
-    const byDate = new Map(pending.map((p) => [p.iso, p]));
+    const groupedByDate = new Map<
+      string,
+      { pr?: PythonFetchReport; delivery?: PythonFetchReport }
+    >();
+    for (const item of parsed.results) {
+      const slot = groupedByDate.get(item.trade_date) ?? {};
+      if (item.kind === "pr") slot.pr = item;
+      else if (item.kind === "delivery") slot.delivery = item;
+      groupedByDate.set(item.trade_date, slot);
+    }
+
     const bundles: BhavcopyBundleInput[] = [];
     const reports: FetchDateReport[] = [];
 
-    for (const item of parsed.results) {
-      const spec = byDate.get(item.trade_date);
-      if (!spec) continue;
-      if (item.status === "downloaded" || item.status === "cached") {
+    for (const spec of pending) {
+      const slot = groupedByDate.get(spec.iso);
+      if (!slot) continue;
+
+      const files: RawBhavcopyFile[] = [];
+      let prOk = false;
+      let delivOk = false;
+
+      if (slot.pr && (slot.pr.status === "downloaded" || slot.pr.status === "cached")) {
         const zipPath =
-          item.path || path.join(/*turbopackIgnore: true*/ targetDir, spec.filename);
+          slot.pr.path || path.join(/*turbopackIgnore: true*/ targetDir, spec.prFilename);
         try {
           const buf = await fs.readFile(/*turbopackIgnore: true*/ zipPath);
-          const bundle = await extractPrZip(new Uint8Array(buf), spec.stem);
-          bundles.push(bundle);
-          reports.push({
-            tradeDate: spec.iso,
-            filename: spec.filename,
-            status: item.status,
-            message: `${bundle.files.length} files`,
-          });
-        } catch (err) {
-          reports.push({
-            tradeDate: spec.iso,
-            filename: spec.filename,
-            status: "failed",
-            message:
-              err instanceof Error ? err.message : "Failed to extract archive",
-          });
+          files.push(...(await extractPrZipFiles(new Uint8Array(buf))));
+          prOk = true;
+        } catch {
+          prOk = false;
         }
-      } else {
+      }
+
+      if (
+        slot.delivery &&
+        (slot.delivery.status === "downloaded" || slot.delivery.status === "cached")
+      ) {
+        const delivPath =
+          slot.delivery.path ||
+          path.join(/*turbopackIgnore: true*/ targetDir, spec.deliveryFilename);
+        try {
+          const buf = await fs.readFile(/*turbopackIgnore: true*/ delivPath);
+          const text = decodeAndValidateDeliveryCsv(new Uint8Array(buf));
+          files.push({ name: spec.deliveryFilename, content: text });
+          delivOk = true;
+        } catch {
+          delivOk = false;
+        }
+      }
+
+      if (files.length > 0) {
+        bundles.push({ folderLabel: spec.stem, files });
+        const anyDownloaded =
+          slot.pr?.status === "downloaded" || slot.delivery?.status === "downloaded";
+        const msg =
+          prOk && delivOk
+            ? "PR + Delivery"
+            : prOk
+              ? "PR only (delivery unavailable)"
+              : "Delivery CSV only";
         reports.push({
           tradeDate: spec.iso,
-          filename: spec.filename,
-          status: item.status,
-          message: item.message,
+          filename: prOk ? spec.prFilename : spec.deliveryFilename,
+          status: anyDownloaded ? "downloaded" : "cached",
+          message: msg,
+        });
+      } else {
+        const primary = slot.pr ?? slot.delivery;
+        reports.push({
+          tradeDate: spec.iso,
+          filename: spec.prFilename,
+          status: primary?.status ?? "failed",
+          message: primary?.message,
         });
       }
     }
@@ -616,7 +696,7 @@ export async function fetchNseBhavcopyRange(
   const bundles: BhavcopyBundleInput[] = [];
   const reports: FetchDateReport[] = [];
   const summary = emptySummary();
-  const pending: PendingDateSpec[] = [];
+  const pending: DateArchiveSpec[] = [];
 
   const record = (r: FetchDateReport) => {
     reports.push(r);
@@ -628,12 +708,12 @@ export async function fetchNseBhavcopyRange(
     const iso = cur.toISOString().slice(0, 10);
     if (iso > todayIst) continue;
 
-    const { stem, filename, url } = formatPrFilename(iso);
+    const spec = buildDateSpec(iso);
 
     if (skipSet.has(iso)) {
       record({
         tradeDate: iso,
-        filename,
+        filename: spec.prFilename,
         status: "skipped_existing",
         message: "Already loaded in workspace",
       });
@@ -644,32 +724,60 @@ export async function fetchNseBhavcopyRange(
     if (skipWeekends && (dayOfWeek === 0 || dayOfWeek === 6)) {
       record({
         tradeDate: iso,
-        filename,
+        filename: spec.prFilename,
         status: "skipped_weekend",
         message: "Weekend",
       });
       continue;
     }
 
-    const localZipPath = path.join(/*turbopackIgnore: true*/ archiveDir, filename);
     if (!overwriteCache) {
+      let cachedPrFiles: RawBhavcopyFile[] | null = null;
+      let cachedDeliveryText: string | null = null;
+
       try {
-        const cachedBuf = await fs.readFile(/*turbopackIgnore: true*/ localZipPath);
-        const bundle = await extractPrZip(new Uint8Array(cachedBuf), stem);
-        bundles.push(bundle);
+        const prBuf = await fs.readFile(
+          /*turbopackIgnore: true*/ path.join(
+            /*turbopackIgnore: true*/ archiveDir,
+            spec.prFilename
+          )
+        );
+        cachedPrFiles = await extractPrZipFiles(new Uint8Array(prBuf));
+      } catch {
+        cachedPrFiles = null;
+      }
+
+      try {
+        const delivBuf = await fs.readFile(
+          /*turbopackIgnore: true*/ path.join(
+            /*turbopackIgnore: true*/ archiveDir,
+            spec.deliveryFilename
+          )
+        );
+        cachedDeliveryText = decodeAndValidateDeliveryCsv(new Uint8Array(delivBuf));
+      } catch {
+        cachedDeliveryText = null;
+      }
+
+      if (cachedPrFiles && cachedDeliveryText) {
+        bundles.push({
+          folderLabel: spec.stem,
+          files: [
+            ...cachedPrFiles,
+            { name: spec.deliveryFilename, content: cachedDeliveryText },
+          ],
+        });
         record({
           tradeDate: iso,
-          filename,
+          filename: spec.prFilename,
           status: "cached",
-          message: "Loaded from local archive cache",
+          message: "PR + Delivery (cache)",
         });
         continue;
-      } catch {
-        // Not cached locally or invalid — queue for remote fetch
       }
     }
 
-    pending.push({ iso, stem, filename, url });
+    pending.push(spec);
   }
 
   if (pending.length > 0) {
@@ -698,7 +806,7 @@ export async function fetchNseBhavcopyRange(
           if (holidays.has(item.iso)) {
             record({
               tradeDate: item.iso,
-              filename: item.filename,
+              filename: item.prFilename,
               status: "skipped_holiday",
               message: "NSE trading holiday",
             });
@@ -708,67 +816,142 @@ export async function fetchNseBhavcopyRange(
           if (abortedReason) {
             record({
               tradeDate: item.iso,
-              filename: item.filename,
+              filename: item.prFilename,
               status: "failed",
               message: abortedReason,
             });
             continue;
           }
 
-          const res = await client.getZip(item.url);
-          if (res.status === 200) {
+          const files: RawBhavcopyFile[] = [];
+          let prStatus: FetchDateStatus | null = null;
+          let prError = "";
+
+          // Check cache for PR zip first before hitting NSE
+          const localPrPath = path.join(
+            /*turbopackIgnore: true*/ archiveDir,
+            item.prFilename
+          );
+          if (!overwriteCache) {
             try {
-              const bundle = await extractPrZip(res.body, item.stem);
-              consecutiveBlocks = 0;
-              bundles.push(bundle);
-              if (saveToDisk) {
-                const localZipPath = path.join(
-                  /*turbopackIgnore: true*/ archiveDir,
-                  item.filename
-                );
-                await fs
-                  .mkdir(/*turbopackIgnore: true*/ archiveDir, { recursive: true })
-                  .then(() =>
-                    fs.writeFile(/*turbopackIgnore: true*/ localZipPath, res.body)
-                  )
-                  .catch(() => {});
-              }
-              record({
-                tradeDate: item.iso,
-                filename: item.filename,
-                status: "downloaded",
-                message: `${bundle.files.length} files`,
-              });
-            } catch (err) {
-              record({
-                tradeDate: item.iso,
-                filename: item.filename,
-                status: "failed",
-                message:
-                  err instanceof Error ? err.message : "Invalid ZIP archive",
-              });
+              const cachedPr = await fs.readFile(/*turbopackIgnore: true*/ localPrPath);
+              files.push(...(await extractPrZipFiles(new Uint8Array(cachedPr))));
+              prStatus = "cached";
+            } catch {
+              prStatus = null;
             }
-          } else if (res.status === 404) {
-            consecutiveBlocks = 0;
+          }
+
+          if (!prStatus) {
+            const prRes = await client.getArchive(item.prUrl);
+            if (prRes.status === 200) {
+              try {
+                files.push(...(await extractPrZipFiles(prRes.body)));
+                prStatus = "downloaded";
+                consecutiveBlocks = 0;
+                if (saveToDisk) {
+                  await fs
+                    .mkdir(/*turbopackIgnore: true*/ archiveDir, { recursive: true })
+                    .then(() =>
+                      fs.writeFile(/*turbopackIgnore: true*/ localPrPath, prRes.body)
+                    )
+                    .catch(() => {});
+                }
+              } catch (err) {
+                prStatus = "failed";
+                prError =
+                  err instanceof Error ? err.message : "Invalid PR ZIP archive";
+              }
+            } else if (prRes.status === 404) {
+              prStatus = "not_found";
+              consecutiveBlocks = 0;
+            } else {
+              prStatus = "failed";
+              prError = prRes.error ?? `HTTP ${prRes.status}`;
+              if (
+                prRes.status === 401 ||
+                prRes.status === 403 ||
+                prRes.status === 429
+              ) {
+                consecutiveBlocks += 1;
+                if (consecutiveBlocks >= 2) {
+                  abortedReason =
+                    "Stopped early due to repeated NSE rate-limit/block responses";
+                }
+              }
+            }
+          }
+
+          // Fetch delivery CSV if not aborted
+          let delivOk = false;
+          const localDelivPath = path.join(
+            /*turbopackIgnore: true*/ archiveDir,
+            item.deliveryFilename
+          );
+          if (!overwriteCache) {
+            try {
+              const cachedDeliv = await fs.readFile(
+                /*turbopackIgnore: true*/ localDelivPath
+              );
+              const text = decodeAndValidateDeliveryCsv(new Uint8Array(cachedDeliv));
+              files.push({ name: item.deliveryFilename, content: text });
+              delivOk = true;
+            } catch {
+              delivOk = false;
+            }
+          }
+
+          if (!delivOk && !abortedReason) {
+            const delivRes = await client.getArchive(
+              item.deliveryUrl,
+              "text/csv,text/plain,*/*;q=0.8"
+            );
+            if (delivRes.status === 200) {
+              try {
+                const text = decodeAndValidateDeliveryCsv(delivRes.body);
+                files.push({ name: item.deliveryFilename, content: text });
+                delivOk = true;
+                if (saveToDisk) {
+                  await fs
+                    .mkdir(/*turbopackIgnore: true*/ archiveDir, { recursive: true })
+                    .then(() =>
+                      fs.writeFile(
+                        /*turbopackIgnore: true*/ localDelivPath,
+                        delivRes.body
+                      )
+                    )
+                    .catch(() => {});
+                }
+              } catch {
+                delivOk = false;
+              }
+            }
+          }
+
+          if (files.length > 0) {
+            bundles.push({ folderLabel: item.stem, files });
+            const isDownloaded = prStatus === "downloaded" || !prStatus;
+            const prOk = prStatus === "downloaded" || prStatus === "cached";
             record({
               tradeDate: item.iso,
-              filename: item.filename,
-              status: "not_found",
-              message: "Not published (holiday or pending EOD)",
+              filename: prOk ? item.prFilename : item.deliveryFilename,
+              status: isDownloaded ? "downloaded" : "cached",
+              message:
+                prOk && delivOk
+                  ? "PR + Delivery"
+                  : prOk
+                    ? "PR only (delivery unavailable)"
+                    : "Delivery CSV only",
             });
           } else {
-            if (res.status === 401 || res.status === 403 || res.status === 429) {
-              consecutiveBlocks += 1;
-              if (consecutiveBlocks >= 2) {
-                abortedReason =
-                  "Stopped early due to repeated NSE rate-limit/block responses";
-              }
-            }
             record({
               tradeDate: item.iso,
-              filename: item.filename,
-              status: "failed",
-              message: res.error ?? `HTTP ${res.status}`,
+              filename: item.prFilename,
+              status: prStatus ?? "failed",
+              message:
+                prStatus === "not_found"
+                  ? "Not published (holiday or pending EOD)"
+                  : prError || "Failed",
             });
           }
 

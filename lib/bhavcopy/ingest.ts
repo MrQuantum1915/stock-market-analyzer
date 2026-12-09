@@ -1,7 +1,7 @@
 import JSZip from "jszip";
 import type { RawBhavcopyFile } from "./parser";
 
-const SUPPORTED_EXTENSIONS = [".csv", ".txt"];
+const SUPPORTED_EXTENSIONS = [".csv"];
 
 export interface BhavcopyBundleInput {
   folderLabel: string;
@@ -9,14 +9,17 @@ export interface BhavcopyBundleInput {
 }
 
 function isSupportedName(name: string): boolean {
-  const lower = name.toLowerCase();
-  return SUPPORTED_EXTENSIONS.some((ext) => lower.endsWith(ext));
+  const lower = name.split("/").pop()?.toLowerCase() ?? name.toLowerCase();
+  if (!SUPPORTED_EXTENSIONS.some((ext) => lower.endsWith(ext))) return false;
+  // Skip corporate actions (bc*) — focus on market CSVs & delivery CSV
+  if (/^bc\d{8}\.csv$/.test(lower)) return false;
+  return true;
 }
 
 function extractDateKey(filename: string): string | null {
   const base = filename.split("/").pop()?.toLowerCase() ?? "";
   const m8 = base.match(
-    /(?:pd|pr|gl|hl|bh|bc|tt|etf|sme|mcap|corpbond|an|bm)(\d{2})(\d{2})(\d{4})\./
+    /(?:sec_bhavdata_full_?|pd|pr|gl|hl|bh|tt|etf|sme|mcap|corpbond)(\d{2})(\d{2})(\d{4})\./
   );
   if (m8) return `${m8[3]}-${m8[2]}-${m8[1]}`;
   const m6 = filename.match(/pr(\d{2})(\d{2})(\d{2})/i);

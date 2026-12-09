@@ -32,18 +32,18 @@ export interface WorkspaceSettings {
   showMarketTape: boolean;
   showSessionStrip: boolean;
   showCandleAnatomy: boolean;
-  showLinkedFilings: boolean;
   showVolume: boolean;
   show52wLines: boolean;
+  showLevelLines: boolean;
 }
 
 const DEFAULT_SETTINGS: WorkspaceSettings = {
   showMarketTape: true,
   showSessionStrip: true,
   showCandleAnatomy: false,
-  showLinkedFilings: true,
   showVolume: true,
   show52wLines: false,
+  showLevelLines: true,
 };
 
 export interface FetchRangeOutcome {
@@ -338,6 +338,35 @@ export function Providers({ children }: { children: React.ReactNode }) {
         setSessions(stored);
         setActiveDate(stored[stored.length - 1].tradeDate);
         setLoading(false);
+
+        const needsSampleDeliveryUpgrade = stored.some(
+          (s) =>
+            s.tradeDate === "2026-12-04" &&
+            s.folderLabel === "PR041226" &&
+            s.securities.every((sec) => sec.deliveryPct == null)
+        );
+        if (needsSampleDeliveryUpgrade) {
+          try {
+            const res = await fetch("/api/sample-bhavcopy");
+            if (res.ok && !cancelled) {
+              const data = (await res.json()) as {
+                folderName: string;
+                files: RawBhavcopyFile[];
+              };
+              const refreshed = parseBhavcopyBundle(data.files, data.folderName);
+              await saveSessionToDb(refreshed).catch(() => {});
+              if (!cancelled) {
+                setSessions((prev) =>
+                  prev.map((s) =>
+                    s.tradeDate === refreshed.tradeDate ? refreshed : s
+                  )
+                );
+              }
+            }
+          } catch {
+            // ignore background refresh errors
+          }
+        }
       } else {
         await loadSample();
       }

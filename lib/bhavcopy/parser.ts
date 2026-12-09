@@ -1,9 +1,6 @@
 import type {
-  AnnouncementRow,
   BhavcopySession,
-  BoardMeetingRow,
   CandlePattern,
-  CorpActionRow,
   CorpBondRow,
   EtfRow,
   GainerLoserRow,
@@ -34,6 +31,14 @@ const MONTHS = [
   "Nov",
   "Dec",
 ];
+
+function nullableNum(val: string | undefined): number | null {
+  if (!val) return null;
+  const cleaned = val.trim().replace(/,/g, "");
+  if (!cleaned || cleaned === "-" || cleaned.toUpperCase() === "NA") return null;
+  const parsed = Number.parseFloat(cleaned);
+  return Number.isFinite(parsed) ? parsed : null;
+}
 
 function num(val: string | undefined): number {
   if (!val) return 0;
@@ -77,7 +82,7 @@ function detectDateFromFilename(names: string[]): {
 } | null {
   for (const rawName of names) {
     const base = rawName.split("/").pop()?.toLowerCase() ?? "";
-    const match8 = base.match(/(?:pd|pr|gl|hl|bh|bc|tt|etf|sme|mcap|corpbond|an|bm)(\d{2})(\d{2})(\d{4})\./);
+    const match8 = base.match(/(?:sec_bhavdata_full_?|pd|pr|gl|hl|bh|tt|etf|sme|mcap|corpbond)(\d{2})(\d{2})(\d{4})\./);
     if (match8) {
       const [, dd, mm, yyyy] = match8;
       const monthIdx = Number.parseInt(mm, 10) - 1;
@@ -248,6 +253,8 @@ function makeRecord(params: {
     priceBandHit: null,
     new52wStatus: null,
     underlying: null,
+    deliveryQty: null,
+    deliveryPct: null,
   };
 }
 
@@ -521,22 +528,112 @@ function parseTtCsv(content: string): TopTradedRow[] {
   return rows;
 }
 
-function parseBcCsv(content: string): CorpActionRow[] {
+interface SecBhavdataRow {
+  symbol: string;
+  series: string;
+  date1: string;
+  prevClose: number;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  avgPrice: number;
+  netTrdQty: number;
+  netTrdVal: number;
+  trades: number;
+  deliveryQty: number | null;
+  deliveryPct: number | null;
+}
+
+function parseSecBhavdataCsv(content: string): {
+  rows: SecBhavdataRow[];
+  byKey: Map<string, SecBhavdataRow>;
+  detectedDate: { iso: string; display: string } | null;
+} {
   const lines = splitLines(content);
-  const rows: CorpActionRow[] = [];
+  const rows: SecBhavdataRow[] = [];
+  const byKey = new Map<string, SecBhavdataRow>();
+  let detectedDate: { iso: string; display: string } | null = null;
+
   for (let i = 1; i < lines.length; i++) {
-    const cols = parseCsvLine(lines[i]);
-    if (cols.length < 10 || !cols[1]) continue;
-    rows.push({
-      series: cols[0],
-      symbol: cols[1],
-      security: cols[2],
-      recordDate: cols[3],
-      exDate: cols[6],
-      purpose: cols[9],
-    });
+    const raw = lines[i];
+    if (!raw || !raw.trim()) continue;
+    const cols = parseCsvLine(raw);
+    if (cols.length < 13) continue;
+    const symbol = (cols[0] ?? "").trim();
+    const series = (cols[1] ?? "").trim() || "EQ";
+    if (!symbol) continue;
+
+    const date1 = (cols[2] ?? "").trim();
+    if (!detectedDate && date1) {
+      const m = date1.match(/^(\d{2})-([A-Za-z]{3})-(\d{4})$/);
+      if (m) {
+        const [, dd, monStr, yyyy] = m;
+        const mIdx = MONTHS.findIndex(
+          (x) => x.toUpperCase() === monStr.toUpperCase()
+        );
+        if (mIdx >= 0) {
+          const mm = String(mIdx + 1).padStart(2, "0");
+          detectedDate = {
+            iso: `${yyyy}-${mm}-${dd}`,
+            display: `${dd} ${MONTHS[mIdx]} ${yyyy}`,
+          };
+        }
+      }
+    }
+
+    const prevClose = num(cols[3]);
+    const open = num(cols[4]);
+    const high = num(cols[5]);
+    const low = num(cols[6]);
+    const close = num(cols[8]) || num(cols[7]);
+    const avgPrice = num(cols[9]);
+    const netTrdQty = num(cols[10]);
+    const turnoverLacs = num(cols[11]);
+    const trades = num(cols[12]);
+    const deliveryQty = nullableNum(cols[13]);
+    const deliveryPct = nullableNum(cols[14]);
+
+    if (close <= 0 && open <= 0) continue;
+
+    const row: SecBhavdataRow = {
+      symbol,
+      series,
+      date1,
+      prevClose,
+      open,
+      high,
+      low,
+      close,
+      avgPrice,
+      netTrdQty,
+      netTrdVal: turnoverLacs * 100_000,
+      trades,
+      deliveryQty,
+      deliveryPct,
+    };
+    rows.push(row);
+    byKey.set(`${symbol.toUpperCase()}::${series.toUpperCase()}`, row);
+    if (!byKey.has(symbol.toUpperCase())) {
+      byKey.set(symbol.toUpperCase(), row);
+    }
   }
-  return rows;
+
+  return { rows, byKey, detectedDate };
+}
+
+function classifySeriesSection(series: string): SecurityCategory {
+  if (series === "SM" || series === "ST") return "SME";
+  if (
+    series === "GB" ||
+    series === "GS" ||
+    /^N[0-9A-Z]$/.test(series) ||
+    /^U[0-9A-Z]$/.test(series)
+  ) {
+    return "DEBT";
+  }
+  if (series === "BE" || series === "BZ") return "T2T";
+  return "EQUITY";
 }
 
 function parseEtfCsv(content: string): EtfRow[] {
@@ -614,76 +711,6 @@ function parseCorpBondCsv(content: string): CorpBondRow[] {
   return rows;
 }
 
-function decodeHtmlEntities(text: string): string {
-  return text
-    .replace(/&#(\d+);/g, (_, code) => {
-      const n = Number.parseInt(code, 10);
-      return Number.isFinite(n) ? String.fromCodePoint(n) : _;
-    })
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&nbsp;/g, " ");
-}
-
-function parseAnnouncementsTxt(content: string): AnnouncementRow[] {
-  const lines = splitLines(decodeHtmlEntities(content));
-  const rows: AnnouncementRow[] = [];
-  let current: AnnouncementRow | null = null;
-
-  for (let i = 1; i < lines.length; i++) {
-    const line = lines[i].trim();
-    if (!line) continue;
-    const match = line.match(/^(.+?)\s+([A-Z0-9&._-]{2,20})\s+:\s+(.+?)(?:\s+\2\s+:\s+|\s+:\s+|\s{2,}|$)(.*)$/);
-    if (match) {
-      if (current) rows.push(current);
-      const [, company, symbol, rawRest, tail] = match;
-      let subject = rawRest;
-      let details = tail;
-      if (!details) {
-        const splitIdx = rawRest.indexOf(company.split(" ")[0]);
-        if (splitIdx > 5) {
-          subject = rawRest.slice(0, splitIdx).trim();
-          details = rawRest.slice(splitIdx).trim();
-        }
-      }
-      current = {
-        company: company.trim(),
-        symbol: symbol.trim(),
-        subject: subject.trim(),
-        details: details.trim(),
-      };
-    } else if (current) {
-      current.details = current.details ? `${current.details}\n${line}` : line;
-    }
-  }
-  if (current) rows.push(current);
-  return rows;
-}
-
-function parseBoardMeetingsTxt(content: string): BoardMeetingRow[] {
-  const lines = splitLines(decodeHtmlEntities(content));
-  const rows: BoardMeetingRow[] = [];
-  for (let i = 1; i < lines.length; i++) {
-    const line = lines[i].trim();
-    if (!line) continue;
-    const match = line.match(
-      /^(.+?)\s+([A-Z0-9&._-]{2,20})\s*:\s*(\d{2}-[A-Z]{3}-\d{4})\s*:\s*(.+)$/i
-    );
-    if (match) {
-      rows.push({
-        company: match[1].trim(),
-        symbol: match[2].trim(),
-        date: match[3].trim(),
-        purpose: match[4].trim(),
-      });
-    }
-  }
-  return rows;
-}
-
 export function parseBhavcopyBundle(
   files: RawBhavcopyFile[],
   folderLabel = "NSE Bhavcopy"
@@ -703,23 +730,51 @@ export function parseBhavcopyBundle(
 
   const pdFile = findFile("pd", ".csv");
   const prFile = findFile("pr", ".csv");
+  const secBhavdataFile = findFile("sec_bhavdata_full", ".csv");
   const mcapFile = findFile("mcap", ".csv");
   const glFile = findFile("gl", ".csv");
   const hlFile = findFile("hl", ".csv");
   const bhFile = findFile("bh", ".csv");
   const ttFile = findFile("tt", ".csv");
-  const bcFile = findFile("bc", ".csv");
   const etfFile = findFile("etf", ".csv");
   const smeFile = findFile("sme", ".csv");
   const corpbondFile = findFile("corpbond", ".csv");
-  const anFile = findFile("an", ".txt");
-  const bmFile = findFile("bm", ".txt");
+
+  const secBhavdata = secBhavdataFile
+    ? parseSecBhavdataCsv(secBhavdataFile.content)
+    : null;
 
   let securities: SecurityRecord[] = [];
   if (pdFile) {
     securities = parsePdCsv(pdFile.content);
   } else if (prFile) {
     securities = parsePrCsvFallback(prFile.content);
+  } else if (secBhavdata && secBhavdata.rows.length > 0) {
+    securities = secBhavdata.rows.map((r) => {
+      const rec = makeRecord({
+        symbol: r.symbol,
+        series: r.series,
+        security: r.symbol,
+        mkt: "N",
+        isIndex: false,
+        section: classifySeriesSection(r.series),
+        prevClose: r.prevClose,
+        open: r.open,
+        high: r.high,
+        low: r.low,
+        close: r.close,
+        netTrdVal: r.netTrdVal,
+        netTrdQty: r.netTrdQty,
+        trades: r.trades,
+        high52w: 0,
+        low52w: 0,
+        corpInd: "",
+      });
+      rec.deliveryQty = r.deliveryQty;
+      rec.deliveryPct = r.deliveryPct;
+      if (r.avgPrice > 0) rec.vwap = r.avgPrice;
+      return rec;
+    });
   } else if (etfFile) {
     // Allow standalone ETF/SME file upload
     const etfRows = parseEtfCsv(etfFile.content);
@@ -748,7 +803,7 @@ export function parseBhavcopyBundle(
 
   if (securities.length === 0) {
     throw new Error(
-      "No recognizable NSE Bhavcopy market data found (expected pd*.csv, pr*.csv, etf*.csv, or sme*.csv)."
+      "No recognizable NSE Bhavcopy market data found (expected pd*.csv, pr*.csv, sec_bhavdata_full*.csv, etf*.csv, or sme*.csv)."
     );
   }
 
@@ -757,12 +812,9 @@ export function parseBhavcopyBundle(
   const highLow = hlFile ? parseHlCsv(hlFile.content) : [];
   const priceBands = bhFile ? parseBhCsv(bhFile.content) : [];
   const topTraded = ttFile ? parseTtCsv(ttFile.content) : [];
-  const corpActions = bcFile ? parseBcCsv(bcFile.content) : [];
   const etfs = etfFile ? parseEtfCsv(etfFile.content) : [];
   const sme = smeFile ? parseSmeCsv(smeFile.content) : [];
   const corpBonds = corpbondFile ? parseCorpBondCsv(corpbondFile.content) : [];
-  const announcements = anFile ? parseAnnouncementsTxt(anFile.content) : [];
-  const boardMeetings = bmFile ? parseBoardMeetingsTxt(bmFile.content) : [];
 
   // Enrich securities with joined lookups
   const bhMap = new Map<string, "H" | "L">();
@@ -791,10 +843,20 @@ export function parseBhavcopyBundle(
     sec.priceBandHit = bhMap.get(sec.id) ?? null;
     sec.new52wStatus = hlMap.get(normalizeSecurityKey(sec.security)) ?? null;
     sec.underlying = etfMap.get(sec.id) ?? null;
+    if (secBhavdata && !sec.isIndex) {
+      const deliv =
+        secBhavdata.byKey.get(sec.id.toUpperCase()) ??
+        secBhavdata.byKey.get(sec.symbol.toUpperCase());
+      if (deliv) {
+        sec.deliveryQty = deliv.deliveryQty;
+        sec.deliveryPct = deliv.deliveryPct;
+      }
+    }
   }
 
   const detected =
     detectDateFromFilename(files.map((f) => f.name)) ??
+    secBhavdata?.detectedDate ??
     (mcapFile ? detectDateFromMcap(mcapFile.content) : null) ?? {
       iso: new Date().toISOString().slice(0, 10),
       display: new Date().toLocaleDateString("en-GB", {
@@ -839,9 +901,6 @@ export function parseBhavcopyBundle(
     highLow,
     priceBands,
     topTraded,
-    corpActions,
-    announcements,
-    boardMeetings,
     etfs,
     sme,
     corpBonds,

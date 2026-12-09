@@ -1,51 +1,20 @@
 "use client";
 
-import type {
-  AnnouncementRow,
-  BoardMeetingRow,
-  CorpActionRow,
-  SecurityRecord,
-} from "@/lib/bhavcopy/types";
+import type { SecurityRecord } from "@/lib/bhavcopy/types";
 import { fmtCompactQty, fmtCr, fmtPct, fmtPrice } from "@/lib/format";
 
 interface SessionTechnicalsCardProps {
   security: SecurityRecord;
-  corpActions: CorpActionRow[];
-  announcements: AnnouncementRow[];
-  boardMeetings: BoardMeetingRow[];
   showSessionStrip: boolean;
   showCandleAnatomy: boolean;
-  showLinkedFilings: boolean;
 }
 
 export function SessionTechnicalsCard({
   security,
-  corpActions,
-  announcements,
-  boardMeetings,
   showSessionStrip,
   showCandleAnatomy,
-  showLinkedFilings,
 }: SessionTechnicalsCardProps) {
-  if (!showSessionStrip && !showCandleAnatomy && !showLinkedFilings) return null;
-
-  const sym = security.symbol.toUpperCase();
-  const matchingActions = showLinkedFilings
-    ? corpActions.filter((a) => a.symbol.toUpperCase() === sym)
-    : [];
-  const matchingAnnouncements = showLinkedFilings
-    ? announcements.filter((a) => a.symbol.toUpperCase() === sym)
-    : [];
-  const matchingMeetings = showLinkedFilings
-    ? boardMeetings.filter((m) => m.symbol.toUpperCase() === sym)
-    : [];
-
-  const hasFilings =
-    matchingActions.length > 0 ||
-    matchingMeetings.length > 0 ||
-    matchingAnnouncements.length > 0;
-
-  if (!showSessionStrip && !showCandleAnatomy && !hasFilings) return null;
+  if (!showSessionStrip && !showCandleAnatomy) return null;
 
   const trueRange =
     security.prevClose > 0
@@ -65,10 +34,17 @@ export function SessionTechnicalsCard({
   const bodyWidth = Math.max(2, Math.abs(closePos - openPos));
   const isBull = security.close >= security.open;
 
+  const deliveryLabel =
+    security.deliveryPct != null
+      ? security.deliveryQty != null
+        ? `${security.deliveryPct.toFixed(1)}% · ${fmtCompactQty(security.deliveryQty)}`
+        : `${security.deliveryPct.toFixed(1)}%`
+      : "—";
+
   return (
     <div className="shrink-0 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]">
       {showSessionStrip && (
-        <div className="grid grid-cols-3 gap-x-4 gap-y-2 px-3 py-2 sm:grid-cols-6 font-mono tabular-nums">
+        <div className="grid grid-cols-3 gap-x-4 gap-y-2 px-3 py-2 font-mono tabular-nums sm:grid-cols-4 lg:grid-cols-7">
           <StatItem label="Prev Close" value={fmtPrice(security.prevClose)} />
           <StatItem
             label="VWAP"
@@ -88,6 +64,7 @@ export function SessionTechnicalsCard({
             label="Volume"
             value={fmtCompactQty(security.netTrdQty)}
           />
+          <StatItem label="Delivery" value={deliveryLabel} />
           <StatItem
             label="Market Cap"
             value={security.mcapCr ? `₹${fmtCr(security.mcapCr)}` : "—"}
@@ -134,51 +111,6 @@ export function SessionTechnicalsCard({
                 ? `${fmtPct(security.dist52wHighPct)} from H`
                 : "—"}
             </span>
-          </div>
-        </div>
-      )}
-
-      {hasFilings && (
-        <div className="max-h-24 overflow-y-auto border-t border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-xs">
-          <div className="flex flex-col gap-1">
-            {matchingActions.map((act, idx) => (
-              <div key={`act-${idx}`} className="flex items-center gap-2">
-                <span className="font-mono text-[10px] font-semibold uppercase text-[var(--accent)]">
-                  Action
-                </span>
-                <span className="truncate text-[var(--text-primary)]">
-                  {act.purpose}
-                </span>
-                {act.exDate && (
-                  <span className="shrink-0 font-mono text-[10px] text-[var(--text-muted)]">
-                    Ex {act.exDate}
-                  </span>
-                )}
-              </div>
-            ))}
-            {matchingMeetings.map((bm, idx) => (
-              <div key={`bm-${idx}`} className="flex items-center gap-2">
-                <span className="font-mono text-[10px] font-semibold uppercase text-[var(--text-secondary)]">
-                  Board Mtg
-                </span>
-                <span className="truncate text-[var(--text-primary)]">
-                  {bm.purpose}
-                </span>
-                <span className="shrink-0 font-mono text-[10px] text-[var(--text-muted)]">
-                  {bm.date}
-                </span>
-              </div>
-            ))}
-            {matchingAnnouncements.slice(0, 2).map((ann, idx) => (
-              <div key={`ann-${idx}`} className="flex items-center gap-2">
-                <span className="font-mono text-[10px] font-semibold uppercase text-[var(--text-secondary)]">
-                  Filing
-                </span>
-                <span className="truncate text-[var(--text-primary)]">
-                  {ann.subject}
-                </span>
-              </div>
-            ))}
           </div>
         </div>
       )}

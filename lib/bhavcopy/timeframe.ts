@@ -57,12 +57,18 @@ export function aggregateBarsByTimeframe(
     let low = first.low;
     let volume = 0;
     let value = 0;
+    let deliveryQty = 0;
+    let hasDelivery = false;
 
     for (const b of group) {
       if (b.high > high) high = b.high;
       if (b.low < low) low = b.low;
       volume += b.volume;
       value += b.value ?? 0;
+      if (b.deliveryQty !== null && b.deliveryQty !== undefined) {
+        deliveryQty += b.deliveryQty;
+        hasDelivery = true;
+      }
     }
 
     let vwap: number | null = null;
@@ -72,6 +78,11 @@ export function aggregateBarsByTimeframe(
         vwap = candidate;
       }
     }
+
+    const deliveryPct =
+      hasDelivery && volume > 0
+        ? Math.min(100, (deliveryQty / volume) * 100)
+        : null;
 
     out.push({
       time: last.time,
@@ -85,6 +96,8 @@ export function aggregateBarsByTimeframe(
       value,
       prevClose: first.prevClose,
       vwap,
+      deliveryQty: hasDelivery ? deliveryQty : null,
+      deliveryPct,
       isIndex: first.isIndex,
     });
   }

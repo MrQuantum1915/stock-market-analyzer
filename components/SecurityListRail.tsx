@@ -21,6 +21,7 @@ export type SortKey =
   | "turnover"
   | "changePctDesc"
   | "changePctAsc"
+  | "delivery"
   | "mcap"
   | "trades"
   | "ibs";
@@ -84,6 +85,11 @@ export function SecurityListRail({
           return b.changePct - a.changePct;
         case "changePctAsc":
           return a.changePct - b.changePct;
+        case "delivery":
+          return (
+            (b.deliveryPct ?? -1) - (a.deliveryPct ?? -1) ||
+            b.netTrdVal - a.netTrdVal
+          );
         case "mcap":
           return (b.mcapCr ?? -1) - (a.mcapCr ?? -1);
         case "trades":
@@ -159,6 +165,7 @@ export function SecurityListRail({
               { value: "turnover", label: "Turnover" },
               { value: "changePctDesc", label: "Gainers %" },
               { value: "changePctAsc", label: "Losers %" },
+              { value: "delivery", label: "Delivery %" },
               { value: "mcap", label: "Market Cap" },
               { value: "trades", label: "Trades" },
               { value: "ibs", label: "IBS" },
@@ -219,6 +226,11 @@ export function SecurityListRail({
                     {rec.netTrdVal > 0 && (
                       <span className="shrink-0 font-mono tabular-nums">
                         · ₹{fmtCr(rec.netTrdVal / 1e7)}
+                      </span>
+                    )}
+                    {rec.deliveryPct != null && (
+                      <span className="shrink-0 font-mono tabular-nums">
+                        · Del {rec.deliveryPct.toFixed(0)}%
                       </span>
                     )}
                   </div>

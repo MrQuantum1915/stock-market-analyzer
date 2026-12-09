@@ -51,7 +51,7 @@ export interface SecurityRecord {
   dist52wHighPct: number | null;
   avgTradeValue: number | null;
   candlePattern: CandlePattern;
-  // Joined from companion PR files
+  // Joined from companion PR / sec_bhavdata_full files
   mcapCr: number | null;
   faceValue: number | null;
   issueSize: number | null;
@@ -59,6 +59,8 @@ export interface SecurityRecord {
   priceBandHit: "H" | "L" | null;
   new52wStatus: "H" | "L" | null;
   underlying: string | null;
+  deliveryQty: number | null;
+  deliveryPct: number | null;
 }
 
 export interface GainerLoserRow {
@@ -91,29 +93,6 @@ export interface TopTradedRow {
   qty: number;
   value: number;
   pctChange: number;
-}
-
-export interface CorpActionRow {
-  series: string;
-  symbol: string;
-  security: string;
-  recordDate: string;
-  exDate: string;
-  purpose: string;
-}
-
-export interface AnnouncementRow {
-  company: string;
-  symbol: string;
-  subject: string;
-  details: string;
-}
-
-export interface BoardMeetingRow {
-  company: string;
-  symbol: string;
-  date: string;
-  purpose: string;
 }
 
 export interface EtfRow {
@@ -194,9 +173,6 @@ export interface BhavcopySession {
   highLow: HighLowRow[];
   priceBands: PriceBandRow[];
   topTraded: TopTradedRow[];
-  corpActions: CorpActionRow[];
-  announcements: AnnouncementRow[];
-  boardMeetings: BoardMeetingRow[];
   etfs: EtfRow[];
   sme: SmeRow[];
   corpBonds: CorpBondRow[];
@@ -215,5 +191,7 @@ export interface OhlcBar {
   value?: number;
   prevClose?: number;
   vwap?: number | null;
+  deliveryQty?: number | null;
+  deliveryPct?: number | null;
   isIndex?: boolean;
 }

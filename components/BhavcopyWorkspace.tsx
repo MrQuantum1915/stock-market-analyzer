@@ -5,7 +5,10 @@ import {
   BookOpen,
   Check,
   ChevronDown,
+  Eye,
+  EyeOff,
   HelpCircle,
+  Layers,
   RotateCcw,
   SlidersHorizontal,
   Upload,
@@ -15,9 +18,14 @@ import {
   aggregateBarsByTimeframe,
   type ChartTimeframe,
 } from "@/lib/bhavcopy/timeframe";
+import {
+  computePriceLevels,
+  type LevelGroupId,
+} from "@/lib/indicators/levels";
 import { fmtCr, fmtPct, fmtPrice } from "@/lib/format";
 import { CandlestickChart } from "./CandlestickChart";
 import { IndicatorGuideModal } from "./IndicatorGuideModal";
+import { LevelsPanel } from "./LevelsPanel";
 import { SelectMenu } from "./SelectMenu";
 import { MarketCandleStrip } from "./MarketCandleStrip";
 import { SessionTechnicalsCard } from "./SessionTechnicalsCard";
@@ -65,6 +73,12 @@ export function BhavcopyWorkspace({ initialTab = "chart" }: { initialTab?: Works
   const [settingsMenuOpen, setSettingsMenuOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [guideFocusId, setGuideFocusId] = useState<string | null>(null);
+  const [levelsOpen, setLevelsOpen] = useState(true);
+  const [activeLevelGroups, setActiveLevelGroups] = useState<LevelGroupId[]>([
+    "swing_r",
+    "swing_s",
+    "delivery",
+  ]);
   const [dragging, setDragging] = useState(false);
 
   const indMenuRef = useRef<HTMLDivElement | null>(null);
@@ -83,6 +97,12 @@ export function BhavcopyWorkspace({ initialTab = "chart" }: { initialTab?: Works
   const toggleOverlayId = (id: string) => {
     setActiveOverlayIds((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const toggleLevelGroup = (group: LevelGroupId) => {
+    setActiveLevelGroups((prev) =>
+      prev.includes(group) ? prev.filter((g) => g !== group) : [...prev, group]
     );
   };
 
@@ -133,6 +153,8 @@ export function BhavcopyWorkspace({ initialTab = "chart" }: { initialTab?: Works
           value: match.netTrdVal,
           prevClose: match.prevClose,
           vwap: match.vwap,
+          deliveryQty: match.deliveryQty,
+          deliveryPct: match.deliveryPct,
           isIndex: match.isIndex,
         });
       }
@@ -172,6 +194,18 @@ export function BhavcopyWorkspace({ initialTab = "chart" }: { initialTab?: Works
       : effectiveTimeframe === "yearly"
         ? "y"
         : "d";
+
+  const levelsReport = useMemo(
+    () =>
+      selectedSecurity ? computePriceLevels(selectedSecurity, chartBars) : null,
+    [selectedSecurity, chartBars]
+  );
+
+  const visibleChartLevels = useMemo(() => {
+    if (!levelsReport || !settings.showLevelLines) return [];
+    const activeSet = new Set<string>(activeLevelGroups);
+    return levelsReport.allLevels.filter((lvl) => activeSet.has(lvl.group));
+  }, [levelsReport, activeLevelGroups, settings.showLevelLines]);
 
   const activeOverlayCount = activeOverlayIds.filter((id) =>
     overlayOptions.some((o) => o.id === id)
@@ -309,7 +343,6 @@ export function BhavcopyWorkspace({ initialTab = "chart" }: { initialTab?: Works
                     ["chart", "Chart"],
                     ["movers", "Movers & Breadth"],
                     ["extremes", "Extremes & Segments"],
-                    ["filings", "Filings"],
                   ] as const
                 ).map(([key, label]) => (
                   <button
@@ -416,11 +449,6 @@ export function BhavcopyWorkspace({ initialTab = "chart" }: { initialTab?: Works
                           onChange={(v) => updateSetting("showCandleAnatomy", v)}
                         />
                         <SettingToggle
-                          label="Linked Corporate Filings"
-                          checked={settings.showLinkedFilings}
-                          onChange={(v) => updateSetting("showLinkedFilings", v)}
-                        />
-                        <SettingToggle
                           label="Volume Histogram"
                           checked={settings.showVolume}
                           onChange={(v) => updateSetting("showVolume", v)}
@@ -430,6 +458,11 @@ export function BhavcopyWorkspace({ initialTab = "chart" }: { initialTab?: Works
                           checked={settings.show52wLines}
                           onChange={(v) => updateSetting("show52wLines", v)}
                         />
+                        <SettingToggle
+                          label="Support & Resistance Lines"
+                          checked={settings.showLevelLines}
+                          onChange={(v) => updateSetting("showLevelLines", v)}
+                        />
                       </div>
                     </div>
                   )}
@@ -437,9 +470,15 @@ export function BhavcopyWorkspace({ initialTab = "chart" }: { initialTab?: Works
               </div>
             </div>
 
-            {/* Active Tab Body */}
-            {activeTab === "chart" && selectedSecurity ? (
-              <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+            {/* Active Tab Body (keep tabs mounted to preserve subtabs & scroll positions) */}
+            {selectedSecurity && (
+              <div
+                className={
+                  activeTab === "chart"
+                    ? "flex min-h-0 flex-1 flex-col overflow-hidden"
+                    : "hidden"
+                }
+              >
                 {/* Security Title + Toolbar */}
                 <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2">
                   <div className="flex items-baseline gap-2.5 min-w-0">
@@ -711,32 +750,98 @@ export function BhavcopyWorkspace({ initialTab = "chart" }: { initialTab?: Works
                   </div>
 
                   {chartMode === "security" && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setGuideFocusId(null);
-                        setGuideOpen(true);
-                      }}
-                      className="flex h-8 items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-muted)]"
-                    >
-                      <BookOpen className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
-                      <span>Indicator Guide</span>
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <div className="flex h-8 items-center overflow-hidden rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+                        <button
+                          type="button"
+                          onClick={() => setLevelsOpen((v) => !v)}
+                          title="Toggle Key Levels panel"
+                          className={`flex h-full items-center gap-1.5 px-2.5 text-xs font-medium transition-colors ${
+                            levelsOpen
+                              ? "bg-[var(--sel-bg)] text-[var(--sel-fg)] font-semibold"
+                              : "text-[var(--text-primary)] hover:bg-[var(--bg-muted)]"
+                          }`}
+                        >
+                          <Layers className="h-3.5 w-3.5" />
+                          <span>
+                            Levels
+                            {visibleChartLevels.length > 0
+                              ? ` (${visibleChartLevels.length})`
+                              : ""}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateSetting("showLevelLines", !settings.showLevelLines)
+                          }
+                          title={
+                            settings.showLevelLines
+                              ? "Hide Support & Resistance lines on chart"
+                              : "Show Support & Resistance lines on chart"
+                          }
+                          aria-label={
+                            settings.showLevelLines
+                              ? "Hide level lines on chart"
+                              : "Show level lines on chart"
+                          }
+                          className={`flex h-full w-7 items-center justify-center border-l border-[var(--border-subtle)] transition-colors ${
+                            settings.showLevelLines
+                              ? "text-[var(--text-primary)] hover:bg-[var(--bg-muted)]"
+                              : "text-[var(--text-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
+                          }`}
+                        >
+                          {settings.showLevelLines ? (
+                            <Eye className="h-3.5 w-3.5" />
+                          ) : (
+                            <EyeOff className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setGuideFocusId(null);
+                          setGuideOpen(true);
+                        }}
+                        className="flex h-8 items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-muted)]"
+                      >
+                        <BookOpen className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                        <span>Indicator Guide</span>
+                      </button>
+                    </div>
                   )}
                 </div>
 
-                {/* Chart Canvas */}
+                {/* Chart Canvas + Optional Key Levels Side Panel */}
                 {chartMode === "security" ? (
-                  <CandlestickChart
-                    security={selectedSecurity}
-                    bars={chartBars}
-                    timeframe={effectiveTimeframe}
-                    indicators={allIndicators}
-                    activeOverlayIds={activeOverlayIds}
-                    activeOscillatorId={activeOscillatorId}
-                    showVolume={settings.showVolume}
-                    show52wLines={settings.show52wLines}
-                  />
+                  <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
+                    <CandlestickChart
+                      security={selectedSecurity}
+                      bars={chartBars}
+                      timeframe={effectiveTimeframe}
+                      indicators={allIndicators}
+                      activeOverlayIds={activeOverlayIds}
+                      activeOscillatorId={activeOscillatorId}
+                      levelLines={visibleChartLevels}
+                      showVolume={settings.showVolume}
+                      show52wLines={settings.show52wLines}
+                    />
+                    {levelsOpen && levelsReport && (
+                      <LevelsPanel
+                        report={levelsReport}
+                        timeframe={effectiveTimeframe}
+                        showLinesOnChart={settings.showLevelLines}
+                        onToggleShowLinesOnChart={(next) =>
+                          updateSetting("showLevelLines", next)
+                        }
+                        activeGroups={activeLevelGroups}
+                        onToggleGroup={toggleLevelGroup}
+                        onClose={() => setLevelsOpen(false)}
+                      />
+                    )}
+                  </div>
                 ) : (
                   <MarketCandleStrip
                     securities={activeSession.securities}
@@ -745,28 +850,25 @@ export function BhavcopyWorkspace({ initialTab = "chart" }: { initialTab?: Works
                   />
                 )}
 
-                {/* Optional Session Strip / Anatomy / Filings */}
+                {/* Optional Session Strip / Candle Anatomy */}
                 <SessionTechnicalsCard
                   security={selectedSecurity}
-                  corpActions={activeSession.corpActions}
-                  announcements={activeSession.announcements}
-                  boardMeetings={activeSession.boardMeetings}
                   showSessionStrip={settings.showSessionStrip}
                   showCandleAnatomy={settings.showCandleAnatomy}
-                  showLinkedFilings={settings.showLinkedFilings}
                 />
               </div>
-            ) : (
-              <MarketAnalyticsView
-                session={activeSession}
-                section={activeTab === "chart" ? "movers" : activeTab}
-                onSelectSecurity={(rec) => {
-                  setSelectedId(rec.id);
-                  setActiveTab("chart");
-                  setChartMode("security");
-                }}
-              />
             )}
+
+            <MarketAnalyticsView
+              session={activeSession}
+              section={activeTab === "chart" ? null : activeTab}
+              selectedId={selectedSecurity?.id}
+              onSelectSecurity={(rec) => {
+                setSelectedId(rec.id);
+                setActiveTab("chart");
+                setChartMode("security");
+              }}
+            />
           </main>
         </div>
       )}

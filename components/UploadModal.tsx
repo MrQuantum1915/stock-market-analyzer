@@ -253,7 +253,7 @@ function UploadModalDialog() {
             >
               <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--text-primary)]">
                 <CalendarRange className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
-                <span>NSE PR Archive Range (PRddmmyy.zip)</span>
+                <span>NSE PR Archive + Delivery CSV (PRddmmyy.zip + sec_bhavdata_full)</span>
               </div>
 
               {todayIso && (
@@ -354,14 +354,21 @@ function UploadModalDialog() {
                                 </span>
                               </div>
                               <div className="flex items-center gap-2">
-                                {r.message && r.status === "failed" && (
-                                  <span
-                                    className="max-w-36 truncate text-[var(--bear)]"
-                                    title={r.message}
-                                  >
-                                    {r.message}
-                                  </span>
-                                )}
+                                {r.message &&
+                                  (r.status === "failed" ||
+                                    r.status === "downloaded" ||
+                                    r.status === "cached") && (
+                                    <span
+                                      className={`max-w-44 truncate ${
+                                        r.status === "failed"
+                                          ? "text-[var(--bear)]"
+                                          : "text-[var(--text-muted)]"
+                                      }`}
+                                      title={r.message}
+                                    >
+                                      {r.message}
+                                    </span>
+                                  )}
                                 <span
                                   className={`rounded px-1.5 py-0.5 font-medium ${meta.toneClass}`}
                                 >
@@ -382,7 +389,7 @@ function UploadModalDialog() {
             ref={unifiedFileInputRef}
             type="file"
             multiple
-            accept=".zip,.csv,.txt"
+            accept=".zip,.csv"
             className="hidden"
             onChange={(e) => {
               if (e.target.files?.length) {
