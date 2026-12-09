@@ -53,6 +53,7 @@ export interface FetchRangeOptions {
   startDate: string;
   endDate: string;
   skipWeekends?: boolean;
+  skipHolidayCheck?: boolean;
   skipDates?: string[];
   saveToDisk?: boolean;
   overwriteCache?: boolean;
@@ -223,9 +224,21 @@ function parseRetryAfterMs(headerVal: string | null | undefined): number | null 
   return Math.round(secs * 1000);
 }
 
+const HOLIDAY_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+const COOKIE_CACHE_TTL_MS = 10 * 60 * 1000;
+
+let cachedHolidays: { loadedAt: number; dates: Set<string> } | null = null;
+let sharedCookies: { warmedAt: number; cookies: Map<string, string> } | null = null;
+
 class NseFetchClient {
-  private cookies = new Map<string, string>();
-  private warmed = false;
+  private cookies = new Map<string, string>(
+    sharedCookies && Date.now() - sharedCookies.warmedAt < COOKIE_CACHE_TTL_MS
+      ? sharedCookies.cookies
+      : []
+  );
+  private warmed = Boolean(
+    sharedCookies && Date.now() - sharedCookies.warmedAt < COOKIE_CACHE_TTL_MS
+  );
   private useCurl = false;
   private curlCookieFile: string | null = null;
 
@@ -378,16 +391,20 @@ class NseFetchClient {
 
   async warm(force = false): Promise<void> {
     if (this.warmed && !force) return;
+    if (force) {
+      this.cookies.clear();
+      sharedCookies = null;
+    }
     try {
       await this.request(NSE_HOME_URL, {}, 7_000);
-      await new Promise((r) => setTimeout(r, 200));
+      await new Promise((r) => setTimeout(r, 150));
       await this.request(NSE_REPORTS_URL, { Referer: NSE_HOME_URL }, 7_000);
     } catch {
       if (!this.useCurl) {
         this.useCurl = true;
         try {
           await this.request(NSE_HOME_URL, {}, 7_000);
-          await new Promise((r) => setTimeout(r, 200));
+          await new Promise((r) => setTimeout(r, 150));
           await this.request(NSE_REPORTS_URL, { Referer: NSE_HOME_URL }, 7_000);
         } catch {
           // Best-effort warming
@@ -395,9 +412,18 @@ class NseFetchClient {
       }
     }
     this.warmed = true;
+    if (this.cookies.size > 0) {
+      sharedCookies = { warmedAt: Date.now(), cookies: new Map(this.cookies) };
+    }
   }
 
   async fetchHolidays(): Promise<Set<string>> {
+    if (
+      cachedHolidays &&
+      Date.now() - cachedHolidays.loadedAt < HOLIDAY_CACHE_TTL_MS
+    ) {
+      return cachedHolidays.dates;
+    }
     await this.warm();
     const holidays = new Set<string>();
     try {
@@ -420,6 +446,9 @@ class NseFetchClient {
         if (!row.tradingDate) continue;
         const iso = parseNseHolidayDate(row.tradingDate);
         if (iso) holidays.add(iso);
+      }
+      if (holidays.size > 0) {
+        cachedHolidays = { loadedAt: Date.now(), dates: holidays };
       }
     } catch {
       // Optional optimization; ignore failures
@@ -529,7 +558,8 @@ async function fetchPendingViaPython(
   pending: DateArchiveSpec[],
   archiveDir: string,
   saveToDisk: boolean,
-  overwriteCache: boolean
+  overwriteCache: boolean,
+  skipHolidayCheck: boolean
 ): Promise<{
   bundles: BhavcopyBundleInput[];
   reports: FetchDateReport[];
@@ -566,6 +596,7 @@ async function fetchPendingViaPython(
       "--json",
     ];
     if (overwriteCache) args.push("--overwrite");
+    if (skipHolidayCheck) args.push("--no-holiday-check");
 
     const timeoutMs = Math.min(110_000, 15_000 + pending.length * 7_000);
     const { stdout } = await execFileAsync("python3", args, {
@@ -669,6 +700,22 @@ async function fetchPendingViaPython(
   }
 }
 
+export async function fetchNseTradingHolidays(): Promise<string[]> {
+  if (
+    cachedHolidays &&
+    Date.now() - cachedHolidays.loadedAt < HOLIDAY_CACHE_TTL_MS
+  ) {
+    return Array.from(cachedHolidays.dates).sort();
+  }
+  const client = new NseFetchClient();
+  try {
+    const dates = await client.fetchHolidays();
+    return Array.from(dates).sort();
+  } finally {
+    await client.dispose();
+  }
+}
+
 export async function fetchNseBhavcopyRange(
   options: FetchRangeOptions
 ): Promise<FetchRangeResult> {
@@ -680,14 +727,15 @@ export async function fetchNseBhavcopyRange(
 
   const totalDays =
     Math.floor((endDt.getTime() - startDt.getTime()) / 86_400_000) + 1;
-  if (totalDays > 60) {
+  if (totalDays > 10) {
     throw new Error(
-      "Range exceeds 60 calendar days per request. Please fetch in smaller date ranges."
+      "Single API chunk exceeds 10 calendar days."
     );
   }
 
   const todayIst = getTodayIstIso();
   const skipWeekends = options.skipWeekends ?? true;
+  const skipHolidayCheck = options.skipHolidayCheck ?? false;
   const saveToDisk = options.saveToDisk ?? true;
   const overwriteCache = options.overwriteCache ?? false;
   const skipSet = new Set(options.skipDates ?? []);
@@ -785,7 +833,8 @@ export async function fetchNseBhavcopyRange(
       pending,
       archiveDir,
       saveToDisk,
-      overwriteCache
+      overwriteCache,
+      skipHolidayCheck
     );
 
     if (pyResult) {
@@ -799,7 +848,9 @@ export async function fetchNseBhavcopyRange(
       let abortedReason = "";
 
       try {
-        const holidays = await client.fetchHolidays();
+        const holidays = skipHolidayCheck
+          ? new Set<string>()
+          : await client.fetchHolidays();
 
         for (let i = 0; i < pending.length; i++) {
           const item = pending[i];

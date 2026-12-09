@@ -9,6 +9,7 @@ import {
   FileArchive,
   FolderUp,
   Loader2,
+  Square,
   Trash2,
   Upload,
   X,
@@ -75,6 +76,8 @@ function UploadModalDialog() {
     importFiles,
     importDrop,
     fetchRange,
+    fetchProgress,
+    cancelFetchRange,
     loadSample,
     loading,
     error,
@@ -297,19 +300,77 @@ function UploadModalDialog() {
                   </label>
                 </div>
 
-                <button
-                  type="submit"
-                  disabled={loading || !startDate || !endDate || rangeDays <= 0 || rangeDays > 60}
-                  className="flex items-center gap-1.5 rounded-md bg-[var(--text-primary)] px-3 py-1.5 text-xs font-medium text-[var(--bg-surface)] transition-opacity hover:opacity-90 disabled:opacity-50"
-                >
-                  {loading ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <CloudDownload className="h-3.5 w-3.5" />
-                  )}
-                  <span>{loading ? "Fetching ZIPs..." : "Fetch & Import Range"}</span>
-                </button>
+                {fetchProgress?.active ? (
+                  <button
+                    type="button"
+                    onClick={cancelFetchRange}
+                    className="flex items-center gap-1.5 rounded-md border border-[var(--bear)]/40 bg-[var(--bear-bg)] px-3 py-1.5 text-xs font-medium text-[var(--bear)] transition-opacity hover:opacity-90"
+                  >
+                    <Square className="h-3 w-3 fill-current" />
+                    <span>Stop</span>
+                  </button>
+                ) : (
+                  <button
+                    type="submit"
+                    disabled={loading || !startDate || !endDate || rangeDays <= 0 || rangeDays > 1830}
+                    className="flex items-center gap-1.5 rounded-md bg-[var(--text-primary)] px-3 py-1.5 text-xs font-medium text-[var(--bg-surface)] transition-opacity hover:opacity-90 disabled:opacity-50"
+                  >
+                    {loading ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <CloudDownload className="h-3.5 w-3.5" />
+                    )}
+                    <span>{loading ? "Preparing..." : "Fetch & Import Range"}</span>
+                  </button>
+                )}
               </div>
+
+              {fetchProgress?.active && (
+                <div className="flex flex-col gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="flex items-center gap-1.5 font-medium text-[var(--text-primary)]">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <span>
+                        Fetching{" "}
+                        <span className="font-mono">
+                          {fetchProgress.currentDate}
+                        </span>
+                      </span>
+                    </span>
+                    <span className="font-mono text-[0.6875rem] tabular-nums text-[var(--text-muted)]">
+                      {fetchProgress.completed}/{fetchProgress.total} (
+                      {Math.round(
+                        (fetchProgress.completed /
+                          Math.max(1, fetchProgress.total)) *
+                          100
+                      )}
+                      %)
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-muted)]">
+                    <div
+                      className="h-full bg-[var(--accent)] transition-all duration-150"
+                      style={{
+                        width: `${Math.min(
+                          100,
+                          Math.round(
+                            (fetchProgress.completed /
+                              Math.max(1, fetchProgress.total)) *
+                              100
+                          )
+                        )}%`,
+                      }}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between font-mono text-[0.6875rem] text-[var(--text-muted)]">
+                    <span>imported: {fetchProgress.importedCount}</span>
+                    <span>
+                      dl:{fetchProgress.downloaded} cache:{fetchProgress.cached} 404:
+                      {fetchProgress.notFound} err:{fetchProgress.failed}
+                    </span>
+                  </div>
+                </div>
+              )}
 
               {fetchOutcome && (
                 <div className="flex flex-col gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5">
@@ -324,6 +385,7 @@ function UploadModalDialog() {
                       <span>
                         Imported {fetchOutcome.importedCount}{" "}
                         {fetchOutcome.importedCount === 1 ? "session" : "sessions"}
+                        {fetchOutcome.cancelled ? " (stopped)" : ""}
                       </span>
                     </span>
                     <span className="font-mono text-[0.6875rem] text-[var(--text-muted)]">
@@ -338,6 +400,8 @@ function UploadModalDialog() {
                     <div className="max-h-32 overflow-y-auto divide-y divide-[var(--border-subtle)] rounded border border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
                       {fetchOutcome.reports
                         .filter((r) => r.status !== "skipped_weekend")
+                        .slice(-150)
+                        .reverse()
                         .map((r) => {
                           const meta = STATUS_META[r.status];
                           return (

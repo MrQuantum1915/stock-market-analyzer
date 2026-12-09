@@ -1,32 +1,25 @@
 import { NextResponse } from "next/server";
 import { fetchNseBhavcopyRange } from "@/lib/bhavcopy/nse-fetch";
 
+export const maxDuration = 60;
+
 interface FetchRangeRequestBody {
   startDate?: unknown;
   endDate?: unknown;
   skipWeekends?: unknown;
+  skipHolidayCheck?: unknown;
   skipDates?: unknown;
   saveToDisk?: unknown;
   overwriteCache?: unknown;
 }
 
 let inFlightFetch = false;
-let lastRemoteFetchAt = 0;
-const MIN_COOLDOWN_MS = 1500;
 
 export async function POST(request: Request) {
   if (inFlightFetch) {
     return NextResponse.json(
       { error: "An NSE archive fetch is already in progress. Please wait." },
-      { status: 429 }
-    );
-  }
-
-  const now = Date.now();
-  if (now - lastRemoteFetchAt < MIN_COOLDOWN_MS) {
-    return NextResponse.json(
-      { error: "Please wait a moment before starting another NSE fetch." },
-      { status: 429, headers: { "Retry-After": "2" } }
+      { status: 429, headers: { "Retry-After": "1" } }
     );
   }
 
@@ -54,7 +47,6 @@ export async function POST(request: Request) {
     : [];
 
   inFlightFetch = true;
-  lastRemoteFetchAt = now;
 
   try {
     const result = await fetchNseBhavcopyRange({
@@ -62,6 +54,10 @@ export async function POST(request: Request) {
       endDate,
       skipWeekends:
         typeof body.skipWeekends === "boolean" ? body.skipWeekends : true,
+      skipHolidayCheck:
+        typeof body.skipHolidayCheck === "boolean"
+          ? body.skipHolidayCheck
+          : false,
       skipDates,
       saveToDisk:
         typeof body.saveToDisk === "boolean" ? body.saveToDisk : true,

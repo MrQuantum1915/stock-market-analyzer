@@ -1,7 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+} from "lucide-react";
+
+const MAX_RANGE_DAYS = 1830; // ~5 years
 
 const WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 const MONTHS_LONG = [
@@ -65,6 +72,13 @@ function addDaysIso(iso: string, delta: number): string {
   return dt.toISOString().slice(0, 10);
 }
 
+function shiftCalendarIso(iso: string, monthsDelta: number): string {
+  const p = parseIsoParts(iso);
+  if (!p) return iso;
+  const dt = new Date(Date.UTC(p.y, p.m - 1 + monthsDelta, p.d));
+  return dt.toISOString().slice(0, 10);
+}
+
 function diffDaysInclusive(startIso: string, endIso: string): number {
   const s = parseIsoParts(startIso);
   const e = parseIsoParts(endIso);
@@ -110,13 +124,13 @@ export function DateRangePicker({
   const [hoverIso, setHoverIso] = useState<string | null>(null);
 
   const presets = useMemo(() => {
-    const monthStart = `${todayIso.slice(0, 7)}-01`;
     return [
       { id: "5D", label: "5D", start: addDaysIso(todayIso, -4), end: todayIso },
-      { id: "10D", label: "10D", start: addDaysIso(todayIso, -9), end: todayIso },
-      { id: "1M", label: "1M", start: addDaysIso(todayIso, -29), end: todayIso },
-      { id: "MTD", label: "MTD", start: monthStart, end: todayIso },
-      { id: "60D", label: "60D", start: addDaysIso(todayIso, -59), end: todayIso },
+      { id: "1M", label: "1M", start: shiftCalendarIso(todayIso, -1), end: todayIso },
+      { id: "6M", label: "6M", start: shiftCalendarIso(todayIso, -6), end: todayIso },
+      { id: "1Y", label: "1Y", start: shiftCalendarIso(todayIso, -12), end: todayIso },
+      { id: "3Y", label: "3Y", start: shiftCalendarIso(todayIso, -36), end: todayIso },
+      { id: "5Y", label: "5Y", start: shiftCalendarIso(todayIso, -60), end: todayIso },
     ];
   }, [todayIso]);
 
@@ -169,18 +183,21 @@ export function DateRangePicker({
       return { totalDays: 0, weekdays: 0, alreadyLoaded: 0, toFetch: 0 };
     }
     const totalDays = diffDaysInclusive(startDate, endDate);
-    if (totalDays > 366) {
+    if (totalDays > MAX_RANGE_DAYS) {
       return { totalDays, weekdays: 0, alreadyLoaded: 0, toFetch: 0 };
     }
+    const s = parseIsoParts(startDate);
+    if (!s) return { totalDays: 0, weekdays: 0, alreadyLoaded: 0, toFetch: 0 };
     let weekdays = 0;
     let alreadyLoaded = 0;
     let toFetch = 0;
+    let curMs = Date.UTC(s.y, s.m - 1, s.d);
     for (let i = 0; i < totalDays; i++) {
-      const iso = addDaysIso(startDate, i);
+      const dt = new Date(curMs);
+      const iso = dt.toISOString().slice(0, 10);
+      curMs += 86_400_000;
       if (iso > todayIso) continue;
-      const p = parseIsoParts(iso);
-      if (!p) continue;
-      const dow = new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay();
+      const dow = dt.getUTCDay();
       const isWeekend = dow === 0 || dow === 6;
       if (!isWeekend) weekdays++;
       const isLoaded = loadedDates.has(iso);
@@ -217,6 +234,7 @@ export function DateRangePicker({
   const startDisp = formatShortDisplay(previewRange.start);
   const endDisp = formatShortDisplay(previewRange.end);
   const canGoNextMonth = viewYm < todayYm;
+  const canGoNextYear = shiftMonth(viewYm, 12) <= todayYm;
 
   return (
     <div className="flex flex-col gap-2.5">
@@ -310,29 +328,55 @@ export function DateRangePicker({
       {/* Interactive Month Calendar */}
       <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5">
         <div className="mb-2 flex items-center justify-between">
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={() => setViewYm((ym) => shiftMonth(ym, -1))}
-            aria-label="Previous month"
-            className="flex h-7 w-7 items-center justify-center rounded border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] disabled:opacity-40"
-          >
-            <ChevronLeft className="h-3.5 w-3.5" />
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => setViewYm((ym) => shiftMonth(ym, -12))}
+              aria-label="Previous year"
+              title="Previous year"
+              className="flex h-7 w-7 items-center justify-center rounded border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] disabled:opacity-40"
+            >
+              <ChevronsLeft className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => setViewYm((ym) => shiftMonth(ym, -1))}
+              aria-label="Previous month"
+              title="Previous month"
+              className="flex h-7 w-7 items-center justify-center rounded border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] disabled:opacity-40"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+            </button>
+          </div>
 
           <span className="text-xs font-semibold text-[var(--text-primary)]">
             {calendarCells.title}
           </span>
 
-          <button
-            type="button"
-            disabled={disabled || !canGoNextMonth}
-            onClick={() => setViewYm((ym) => shiftMonth(ym, 1))}
-            aria-label="Next month"
-            className="flex h-7 w-7 items-center justify-center rounded border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] disabled:opacity-30"
-          >
-            <ChevronRight className="h-3.5 w-3.5" />
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              disabled={disabled || !canGoNextMonth}
+              onClick={() => setViewYm((ym) => shiftMonth(ym, 1))}
+              aria-label="Next month"
+              title="Next month"
+              className="flex h-7 w-7 items-center justify-center rounded border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] disabled:opacity-30"
+            >
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              disabled={disabled || !canGoNextYear}
+              onClick={() => setViewYm((ym) => shiftMonth(ym, 12))}
+              aria-label="Next year"
+              title="Next year"
+              className="flex h-7 w-7 items-center justify-center rounded border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] disabled:opacity-30"
+            >
+              <ChevronsRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-7 gap-0.5 text-center">
@@ -412,13 +456,14 @@ export function DateRangePicker({
             )}
           </div>
 
-          {stats.totalDays > 60 ? (
+          {stats.totalDays > MAX_RANGE_DAYS ? (
             <span className="font-medium text-[var(--bear)]">
-              Max 60 days per fetch ({stats.totalDays}d selected)
+              Max 5 years (~1830d) per fetch ({stats.totalDays}d selected)
             </span>
           ) : (
             <span className="font-mono text-[var(--text-secondary)]">
-              {stats.toFetch} {stats.toFetch === 1 ? "day" : "days"} queued
+              {stats.toFetch.toLocaleString("en-IN")}{" "}
+              {stats.toFetch === 1 ? "day" : "days"} queued
             </span>
           )}
         </div>

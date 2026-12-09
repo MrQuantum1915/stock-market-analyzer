@@ -1,13 +1,14 @@
 "use client";
 
 import {
-  createContext,
   useCallback,
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
+  createContext,
 } from "react";
 import { parseBhavcopyBundle, type RawBhavcopyFile } from "@/lib/bhavcopy/parser";
 import {
@@ -50,6 +51,20 @@ export interface FetchRangeOutcome {
   importedCount: number;
   reports: FetchDateReport[];
   summary: Record<FetchDateStatus, number>;
+  cancelled?: boolean;
+  abortedReason?: string;
+}
+
+export interface FetchProgress {
+  active: boolean;
+  completed: number;
+  total: number;
+  currentDate: string;
+  importedCount: number;
+  downloaded: number;
+  cached: number;
+  notFound: number;
+  failed: number;
 }
 
 interface AppContextValue {
@@ -83,6 +98,8 @@ interface AppContextValue {
     skipWeekends: boolean;
     skipExisting: boolean;
   }) => Promise<FetchRangeOutcome | null>;
+  fetchProgress: FetchProgress | null;
+  cancelFetchRange: () => void;
   loadSample: () => Promise<void>;
   deleteDate: (tradeDate: string) => Promise<void>;
   clearAll: () => Promise<void>;
@@ -188,6 +205,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [importNotice, setImportNotice] = useState<string | null>(null);
   const [uploadOpen, setUploadOpen] = useState<boolean>(false);
+  const [fetchProgress, setFetchProgress] = useState<FetchProgress | null>(null);
+  const fetchAbortRef = useRef<AbortController | null>(null);
+  const fetchCancelledRef = useRef<boolean>(false);
 
   // Sync root dark class and root rem font-size with theme & scale
   useEffect(() => {
@@ -406,6 +426,11 @@ export function Providers({ children }: { children: React.ReactNode }) {
     [ingestBundles]
   );
 
+  const cancelFetchRange = useCallback(() => {
+    fetchCancelledRef.current = true;
+    fetchAbortRef.current?.abort();
+  }, []);
+
   const fetchRange = useCallback(
     async ({
       startDate,
@@ -421,58 +446,335 @@ export function Providers({ children }: { children: React.ReactNode }) {
       setLoading(true);
       setError(null);
       setImportNotice(null);
+      fetchCancelledRef.current = false;
+
+      const summary: Record<FetchDateStatus, number> = {
+        downloaded: 0,
+        cached: 0,
+        skipped_weekend: 0,
+        skipped_holiday: 0,
+        skipped_existing: 0,
+        not_found: 0,
+        failed: 0,
+      };
+      const reports: FetchDateReport[] = [];
+
+      const flushBatchToState = (batch: BhavcopySession[]) => {
+        if (batch.length === 0) return;
+        setSessions((prev) => {
+          const map = new Map(prev.map((s) => [s.tradeDate, s]));
+          for (const s of batch) map.set(s.tradeDate, s);
+          return Array.from(map.values()).sort((a, b) =>
+            a.tradeDate.localeCompare(b.tradeDate)
+          );
+        });
+      };
 
       try {
-        const res = await fetch("/api/bhavcopy/fetch-range", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            startDate,
-            endDate,
-            skipWeekends,
-            skipDates: skipExisting ? sessions.map((s) => s.tradeDate) : [],
-          }),
-        });
-        const data = (await res.json()) as {
-          error?: string;
-          bundles?: BhavcopyBundleInput[];
-          reports?: FetchDateReport[];
-          summary?: Record<FetchDateStatus, number>;
-        };
-
-        if (!res.ok) {
-          throw new Error(data.error ?? "Failed to fetch NSE archives.");
+        const [sy, sm, sd] = startDate.split("-").map(Number);
+        const [ey, em, ed] = endDate.split("-").map(Number);
+        const startMs = Date.UTC(sy, sm - 1, sd);
+        const endMs = Date.UTC(ey, em - 1, ed);
+        if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || startMs > endMs) {
+          throw new Error("Start date must be on or before end date.");
+        }
+        const totalDays = Math.floor((endMs - startMs) / 86_400_000) + 1;
+        if (totalDays > 1830) {
+          throw new Error("Range exceeds 5 years (~1830 days) per run.");
         }
 
-        const bundles = data.bundles ?? [];
-        const reports = data.reports ?? [];
-        const summary = data.summary ?? {
-          downloaded: 0,
-          cached: 0,
-          skipped_weekend: 0,
-          skipped_holiday: 0,
-          skipped_existing: 0,
-          not_found: 0,
-          failed: 0,
-        };
+        const todayIst = new Date(
+          Date.now() + (5 * 60 + 30) * 60 * 1000
+        )
+          .toISOString()
+          .slice(0, 10);
+        const existingSet = new Set(
+          skipExisting ? sessions.map((s) => s.tradeDate) : []
+        );
+
+        const preFiltered: string[] = [];
+        for (let i = 0; i < totalDays; i++) {
+          const dt = new Date(startMs + i * 86_400_000);
+          const iso = dt.toISOString().slice(0, 10);
+          if (iso > todayIst) continue;
+          const [yyyy, mm, dd] = iso.split("-");
+          const prName = `PR${dd}${mm}${yyyy.slice(2)}.zip`;
+
+          if (existingSet.has(iso)) {
+            summary.skipped_existing += 1;
+            reports.push({
+              tradeDate: iso,
+              filename: prName,
+              status: "skipped_existing",
+              message: "Already loaded in workspace",
+            });
+            continue;
+          }
+          const dow = dt.getUTCDay();
+          if (skipWeekends && (dow === 0 || dow === 6)) {
+            summary.skipped_weekend += 1;
+            reports.push({
+              tradeDate: iso,
+              filename: prName,
+              status: "skipped_weekend",
+              message: "Weekend",
+            });
+            continue;
+          }
+          preFiltered.push(iso);
+        }
+
+        // Best-effort holiday check once upfront for the entire run
+        let holidaySet = new Set<string>();
+        if (preFiltered.length > 1) {
+          try {
+            const hCtrl = new AbortController();
+            const hTimer = setTimeout(() => hCtrl.abort(), 3500);
+            const hRes = await fetch("/api/bhavcopy/holidays", {
+              signal: hCtrl.signal,
+            }).finally(() => clearTimeout(hTimer));
+            if (hRes.ok) {
+              const hData = (await hRes.json()) as { holidays?: string[] };
+              if (Array.isArray(hData.holidays)) {
+                holidaySet = new Set(hData.holidays);
+              }
+            }
+          } catch {
+            // Optional optimization; ignore failures
+          }
+        }
+
+        const queueDates: string[] = [];
+        for (const iso of preFiltered) {
+          if (holidaySet.has(iso)) {
+            const [yyyy, mm, dd] = iso.split("-");
+            summary.skipped_holiday += 1;
+            reports.push({
+              tradeDate: iso,
+              filename: `PR${dd}${mm}${yyyy.slice(2)}.zip`,
+              status: "skipped_holiday",
+              message: "NSE trading holiday",
+            });
+          } else {
+            queueDates.push(iso);
+          }
+        }
+
+        // Fetch newest dates first so the latest market sessions load immediately
+        queueDates.reverse();
 
         let importedCount = 0;
-        if (bundles.length > 0) {
-          importedCount = await ingestBundles(bundles, { closeModal: false });
-        } else {
-          setLoading(false);
+        let latestImportedDate = "";
+        let pendingBatch: BhavcopySession[] = [];
+        let consecutiveErrors = 0;
+        let abortedReason = "";
+
+        setFetchProgress({
+          active: true,
+          completed: 0,
+          total: queueDates.length,
+          currentDate: queueDates[0] ?? "",
+          importedCount: 0,
+          downloaded: 0,
+          cached: 0,
+          notFound: 0,
+          failed: 0,
+        });
+
+        const flushEvery = queueDates.length <= 20 ? 1 : 5;
+
+        for (let idx = 0; idx < queueDates.length; idx++) {
+          if (fetchCancelledRef.current) break;
+
+          const iso = queueDates[idx];
+          setFetchProgress({
+            active: true,
+            completed: idx,
+            total: queueDates.length,
+            currentDate: iso,
+            importedCount,
+            downloaded: summary.downloaded,
+            cached: summary.cached,
+            notFound: summary.not_found,
+            failed: summary.failed,
+          });
+
+          let chunkData: {
+            bundles?: BhavcopyBundleInput[];
+            reports?: FetchDateReport[];
+            error?: string;
+          } | null = null;
+          let chunkErrMsg = "";
+
+          for (let attempt = 0; attempt < 2; attempt++) {
+            if (fetchCancelledRef.current) break;
+            const ctrl = new AbortController();
+            fetchAbortRef.current = ctrl;
+            try {
+              const res = await fetch("/api/bhavcopy/fetch-range", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                signal: ctrl.signal,
+                body: JSON.stringify({
+                  startDate: iso,
+                  endDate: iso,
+                  skipWeekends: false,
+                  skipHolidayCheck: true,
+                  skipDates: [],
+                }),
+              });
+              const payload = (await res.json().catch(() => ({}))) as {
+                bundles?: BhavcopyBundleInput[];
+                reports?: FetchDateReport[];
+                error?: string;
+              };
+              if (!res.ok) {
+                chunkErrMsg =
+                  payload.error ?? `HTTP ${res.status} fetching ${iso}`;
+                if (
+                  (res.status === 429 || res.status >= 500) &&
+                  attempt === 0
+                ) {
+                  await new Promise((r) => setTimeout(r, 1200));
+                  continue;
+                }
+                chunkData = null;
+                break;
+              }
+              chunkData = payload;
+              break;
+            } catch (err) {
+              if (fetchCancelledRef.current) break;
+              chunkErrMsg =
+                err instanceof Error ? err.message : "Network error";
+              if (attempt === 0) {
+                await new Promise((r) => setTimeout(r, 1200));
+                continue;
+              }
+            } finally {
+              if (fetchAbortRef.current === ctrl) fetchAbortRef.current = null;
+            }
+          }
+
+          if (fetchCancelledRef.current) break;
+
+          let wasCachedHit = false;
+          if (chunkData) {
+            const chunkBundles = chunkData.bundles ?? [];
+            const chunkReports = chunkData.reports ?? [];
+
+            for (const r of chunkReports) {
+              summary[r.status] += 1;
+              reports.push(r);
+              if (r.status === "cached") wasCachedHit = true;
+              if (
+                r.status === "downloaded" ||
+                r.status === "cached" ||
+                r.status === "not_found" ||
+                r.status === "skipped_holiday"
+              ) {
+                consecutiveErrors = 0;
+              } else if (r.status === "failed") {
+                consecutiveErrors += 1;
+              }
+            }
+
+            for (const bundle of chunkBundles) {
+              try {
+                const parsed = parseBhavcopyBundle(
+                  bundle.files,
+                  bundle.folderLabel
+                );
+                await saveSessionToDb(parsed).catch(() => {});
+                pendingBatch.push(parsed);
+                importedCount += 1;
+                if (
+                  !latestImportedDate ||
+                  parsed.tradeDate > latestImportedDate
+                ) {
+                  latestImportedDate = parsed.tradeDate;
+                }
+              } catch (parseErr) {
+                summary.failed += 1;
+                reports.push({
+                  tradeDate: iso,
+                  filename: bundle.folderLabel,
+                  status: "failed",
+                  message:
+                    parseErr instanceof Error
+                      ? parseErr.message
+                      : "Parse error",
+                });
+              }
+            }
+
+            if (pendingBatch.length >= flushEvery) {
+              flushBatchToState(pendingBatch);
+              pendingBatch = [];
+            }
+          } else {
+            const [yyyy, mm, dd] = iso.split("-");
+            summary.failed += 1;
+            consecutiveErrors += 1;
+            reports.push({
+              tradeDate: iso,
+              filename: `PR${dd}${mm}${yyyy.slice(2)}.zip`,
+              status: "failed",
+              message: chunkErrMsg || "Request failed",
+            });
+          }
+
+          if (consecutiveErrors >= 5) {
+            abortedReason =
+              "Stopped early after 5 consecutive errors (NSE rate limit or network issue). Progress so far has been saved.";
+            break;
+          }
+
+          if (idx < queueDates.length - 1 && !wasCachedHit) {
+            await new Promise((r) => setTimeout(r, 180));
+          }
         }
 
-        return { importedCount, reports, summary };
+        if (pendingBatch.length > 0) {
+          flushBatchToState(pendingBatch);
+          pendingBatch = [];
+        }
+        if (latestImportedDate) {
+          setActiveDate(latestImportedDate);
+        }
+
+        const cancelled = fetchCancelledRef.current;
+        if (importedCount > 0) {
+          setImportNotice(
+            `Imported ${importedCount} ${
+              importedCount === 1 ? "session" : "sessions"
+            }${cancelled ? " (stopped)" : ""}`
+          );
+        }
+        if (abortedReason) {
+          setError(abortedReason);
+        }
+
+        reports.sort((a, b) => a.tradeDate.localeCompare(b.tradeDate));
+        return {
+          importedCount,
+          reports,
+          summary,
+          cancelled,
+          abortedReason: abortedReason || undefined,
+        };
       } catch (err) {
         setError(
           err instanceof Error ? err.message : "Failed to fetch NSE range."
         );
-        setLoading(false);
         return null;
+      } finally {
+        fetchAbortRef.current = null;
+        setFetchProgress(null);
+        setLoading(false);
       }
     },
-    [ingestBundles, sessions]
+    [sessions]
   );
 
   const deleteDate = useCallback(
@@ -526,6 +828,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
     importFiles,
     importDrop,
     fetchRange,
+    fetchProgress,
+    cancelFetchRange,
     loadSample,
     deleteDate,
     clearAll,
