@@ -52,6 +52,11 @@ import {
   type DrawingToolType,
 } from "@/lib/chart-drawings/types";
 import { ChartDrawingsPrimitive } from "@/lib/chart-drawings/primitive";
+import {
+  IndicatorLabelsPrimitive,
+  type IndicatorLabelHoverState,
+  type IndicatorLabelLineInfo,
+} from "@/lib/indicators/labels-primitive";
 import { fmtCompactQty, fmtPrice } from "@/lib/format";
 import { IndicatorParamsEditor } from "./IndicatorParamsEditor";
 import { useAppContext } from "./Providers";
@@ -102,14 +107,14 @@ const DRAWING_TOOLS: {
   label: string;
   icon: typeof MousePointer2;
 }[] = [
-  { id: "cursor", label: "Cursor / Select", icon: MousePointer2 },
-  { id: "trendline", label: "Trendline", icon: GitCommitHorizontal },
-  { id: "ray", label: "Extended Ray", icon: ArrowUpRight },
-  { id: "hline", label: "Horizontal Line", icon: Minus },
-  { id: "rect", label: "Rectangle Zone", icon: Square },
-  { id: "measure", label: "Price Range Measure", icon: Ruler },
-  { id: "fib", label: "Fib Retracement", icon: SlidersHorizontal },
-];
+    { id: "cursor", label: "Cursor / Select", icon: MousePointer2 },
+    { id: "trendline", label: "Trendline", icon: GitCommitHorizontal },
+    { id: "ray", label: "Extended Ray", icon: ArrowUpRight },
+    { id: "hline", label: "Horizontal Line", icon: Minus },
+    { id: "rect", label: "Rectangle Zone", icon: Square },
+    { id: "measure", label: "Price Range Measure", icon: Ruler },
+    { id: "fib", label: "Fib Retracement", icon: SlidersHorizontal },
+  ];
 
 function toLineStyle(style?: "solid" | "dashed" | "dotted"): LineStyle {
   if (style === "dashed") return LineStyle.Dashed;
@@ -145,6 +150,9 @@ export function CandlestickChart({
   const chartRef = useRef<IChartApi | null>(null);
   const candleSeriesRef = useRef<ISeriesApi<SeriesType, Time> | null>(null);
   const primitiveRef = useRef<ChartDrawingsPrimitive | null>(null);
+  const pane0LabelsPrimitiveRef = useRef<IndicatorLabelsPrimitive | null>(null);
+  const pane1LabelsPrimitiveRef = useRef<IndicatorLabelsPrimitive | null>(null);
+  const labelHoverRef = useRef<IndicatorLabelHoverState | null>(null);
   const indicatorSeriesApisRef = useRef<ISeriesApi<SeriesType, Time>[]>([]);
   const vwapPriceLineRef = useRef<IPriceLine | null>(null);
   const legendEditRef = useRef<HTMLDivElement | null>(null);
@@ -196,9 +204,9 @@ export function CandlestickChart({
     const activeOsc =
       activeOscillatorId !== "none"
         ? indicators.find(
-            (ind) =>
-              ind.placement === "oscillator" && ind.id === activeOscillatorId
-          ) ?? null
+          (ind) =>
+            ind.placement === "oscillator" && ind.id === activeOscillatorId
+        ) ?? null
         : null;
 
     const insufficient: InsufficientIndicatorInfo[] = [];
@@ -421,6 +429,10 @@ export function CandlestickChart({
     candleSeries.attachPrimitive(primitive);
     primitiveRef.current = primitive;
 
+    const pane0Labels = new IndicatorLabelsPrimitive(0);
+    candleSeries.attachPrimitive(pane0Labels);
+    pane0LabelsPrimitiveRef.current = pane0Labels;
+
     if (timeframe === "daily" && security.prevClose > 0) {
       candleSeries.createPriceLine({
         price: security.prevClose,
@@ -546,6 +558,24 @@ export function CandlestickChart({
 
     const barByTime = new Map(bars.map((b) => [b.time, b]));
     chart.subscribeCrosshairMove((param: MouseEventParams<Time>) => {
+      if (!param.point) {
+        labelHoverRef.current = null;
+        pane0LabelsPrimitiveRef.current?.setHover(null);
+        pane1LabelsPrimitiveRef.current?.setHover(null);
+      } else {
+        const nextHover: IndicatorLabelHoverState = {
+          pointX: param.point.x,
+          pointY: param.point.y,
+          paneIndex: param.paneIndex ?? 0,
+          time: param.time ? String(param.time) : undefined,
+          logical:
+            param.logical !== undefined ? Number(param.logical) : undefined,
+        };
+        labelHoverRef.current = nextHover;
+        pane0LabelsPrimitiveRef.current?.setHover(nextHover);
+        pane1LabelsPrimitiveRef.current?.setHover(nextHover);
+      }
+
       if (!param.time) {
         setHovered(null);
         return;
@@ -601,6 +631,9 @@ export function CandlestickChart({
       setHovered(null);
       vwapPriceLineRef.current = null;
       indicatorSeriesApisRef.current = [];
+      pane1LabelsPrimitiveRef.current = null;
+      pane0LabelsPrimitiveRef.current = null;
+      labelHoverRef.current = null;
       primitiveRef.current = null;
       candleSeriesRef.current = null;
       chart.remove();
@@ -640,6 +673,7 @@ export function CandlestickChart({
       }
     }
     indicatorSeriesApisRef.current = [];
+    pane1LabelsPrimitiveRef.current = null;
 
     const upColor = isDark ? "#22c55e" : "#15803d";
     const downColor = isDark ? "#ef4444" : "#dc2626";
@@ -648,7 +682,9 @@ export function CandlestickChart({
     const renderIndicatorSeries = (
       seriesList: IndicatorSeriesOutput[],
       paneIdx: number
-    ) => {
+    ): IndicatorLabelLineInfo[] => {
+      const labelLines: IndicatorLabelLineInfo[] = [];
+
       for (const s of seriesList) {
         if (s.data.length === 0) continue;
 
@@ -663,6 +699,13 @@ export function CandlestickChart({
             lineStyle: LineStyle.Dotted,
             axisLabelVisible: true,
             title: "VWAP",
+          });
+          labelLines.push({
+            id: s.id,
+            label: s.label,
+            color,
+            series: candleSeries,
+            byTime: new Map(s.data.map((d) => [d.time, d.value])),
           });
           continue;
         }
@@ -715,21 +758,48 @@ export function CandlestickChart({
               });
             }
           }
-          indicatorSeriesApisRef.current.push(
-            line as unknown as ISeriesApi<SeriesType, Time>
-          );
+          const lineApi = line as unknown as ISeriesApi<SeriesType, Time>;
+          indicatorSeriesApisRef.current.push(lineApi);
+          labelLines.push({
+            id: s.id,
+            label: s.label,
+            color,
+            series: lineApi,
+            byTime: new Map(s.data.map((d) => [d.time, d.value])),
+          });
         }
       }
+
+      return labelLines;
     };
 
-    renderIndicatorSeries(overlaySeries, 0);
+    const pane0Lines = renderIndicatorSeries(overlaySeries, 0);
+    pane0LabelsPrimitiveRef.current?.setLines({
+      lines: pane0Lines,
+      bars,
+      isDark,
+      uiScale,
+      hover: labelHoverRef.current,
+    });
 
     const hasSubPane = oscillatorSeries.some((s) => s.data.length > 0);
     if (hasSubPane) {
-      renderIndicatorSeries(oscillatorSeries, 1);
+      const pane1Lines = renderIndicatorSeries(oscillatorSeries, 1);
       if (chart.panes().length > 1) {
         const hostH = containerRef.current?.clientHeight || 380;
         chart.panes()[1].setHeight(Math.min(130, Math.floor(hostH * 0.28)));
+      }
+      if (pane1Lines.length > 0) {
+        const pane1Labels = new IndicatorLabelsPrimitive(1);
+        pane1Lines[0].series.attachPrimitive(pane1Labels);
+        pane1LabelsPrimitiveRef.current = pane1Labels;
+        pane1Labels.setLines({
+          lines: pane1Lines,
+          bars,
+          isDark,
+          uiScale,
+          hover: labelHoverRef.current,
+        });
       }
     } else if (chart.panes().length > 1) {
       chart.removePane(1);
@@ -934,6 +1004,13 @@ export function CandlestickChart({
     }
   };
 
+  const handleMouseLeave = () => {
+    labelHoverRef.current = null;
+    pane0LabelsPrimitiveRef.current?.setHover(null);
+    pane1LabelsPrimitiveRef.current?.setHover(null);
+    setHovered(null);
+  };
+
   const barDirUp = legend ? legend.close >= legend.open : true;
 
   return (
@@ -994,8 +1071,8 @@ export function CandlestickChart({
                 : undefined;
               const overlayInst = ind.instanceId
                 ? overlayInstances.find(
-                    (item) => item.instanceId === ind.instanceId
-                  )
+                  (item) => item.instanceId === ind.instanceId
+                )
                 : undefined;
               const canEdit = Boolean(owner?.params?.length);
               const editKey = ind.instanceId ?? ind.id;
@@ -1038,9 +1115,8 @@ export function CandlestickChart({
                         cur === editKey ? null : editKey
                       )
                     }
-                    className={`inline-flex items-center gap-1 rounded px-1 py-0.5 transition-colors hover:bg-[var(--bg-hover)] ${
-                      isEditing ? "bg-[var(--bg-hover)]" : ""
-                    }`}
+                    className={`inline-flex items-center gap-1 rounded px-1 py-0.5 transition-colors hover:bg-[var(--bg-hover)] ${isEditing ? "bg-[var(--bg-hover)]" : ""
+                      }`}
                     style={{ color: ind.color }}
                   >
                     <span>
@@ -1183,11 +1259,10 @@ export function CandlestickChart({
                   setDraft(null);
                   setActiveTool(tool.id);
                 }}
-                className={`flex h-8 w-8 items-center justify-center rounded transition-colors ${
-                  active
-                    ? "bg-[var(--accent)] text-[var(--accent-fg)]"
-                    : "text-[var(--text-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
-                }`}
+                className={`flex h-8 w-8 items-center justify-center rounded transition-colors ${active
+                  ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                  : "text-[var(--text-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
+                  }`}
               >
                 <Icon className="h-4 w-4" />
               </button>
@@ -1248,9 +1323,9 @@ export function CandlestickChart({
           onMouseDown={handleMouseDown}
           onMouseMove={handleMouseMove}
           onMouseUp={handleMouseUp}
-          className={`relative min-h-[260px] min-w-0 flex-1 overflow-hidden ${
-            activeTool !== "cursor" ? "cursor-crosshair" : ""
-          }`}
+          onMouseLeave={handleMouseLeave}
+          className={`relative min-h-[260px] min-w-0 flex-1 overflow-hidden ${activeTool !== "cursor" ? "cursor-crosshair" : ""
+            }`}
         />
       </div>
     </div>
