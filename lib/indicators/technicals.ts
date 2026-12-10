@@ -53,7 +53,7 @@ export function computeBollingerBands(
   period = 20,
   stdMult = 2
 ): BollingerResult {
-  if (bars.length < period || period <= 0)
+  if (bars.length < period || period <= 0 || stdMult <= 0)
     return { upper: [], middle: [], lower: [] };
   const upper: IndicatorPoint[] = [];
   const middle: IndicatorPoint[] = [];
@@ -145,7 +145,7 @@ export function computeMACD(
   slow = 26,
   signalPeriod = 9
 ): MacdPoint[] {
-  if (bars.length < slow) return [];
+  if (bars.length < slow || fast <= 0 || slow <= fast || signalPeriod <= 0) return [];
   const fastEma = computeEMA(bars, fast);
   const slowEma = computeEMA(bars, slow);
   const fastByTime = new Map(fastEma.map((p) => [p.time, p.value]));

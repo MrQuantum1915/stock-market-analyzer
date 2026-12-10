@@ -1,20 +1,24 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { BookOpen, X } from "lucide-react";
-import type {
-  IndicatorCategory,
-  IndicatorDefinition,
-} from "@/lib/indicators/types";
+import { BookOpen, Plus, SlidersHorizontal, X } from "lucide-react";
+import {
+  areIndicatorParamsModified,
+  getIndicatorFormula,
+  getIndicatorMinBars,
+  getIndicatorName,
+  getIndicatorSwatch,
+  getNextOverlaySequenceParams,
+} from "@/lib/indicators/registry";
+import type { IndicatorCategory } from "@/lib/indicators/types";
+import { IndicatorParamsEditor } from "./IndicatorParamsEditor";
 import { useAppContext } from "./Providers";
 
 interface IndicatorGuideModalProps {
   open: boolean;
   onClose: () => void;
   availableBars: number;
-  activeOverlayIds: string[];
   activeOscillatorId: string;
-  onToggleOverlay: (id: string) => void;
   onSelectOscillator: (id: string) => void;
   initialFocusId?: string | null;
 }
@@ -23,14 +27,25 @@ export function IndicatorGuideModal({
   open,
   onClose,
   availableBars,
-  activeOverlayIds,
   activeOscillatorId,
-  onToggleOverlay,
   onSelectOscillator,
   initialFocusId,
 }: IndicatorGuideModalProps) {
-  const { allIndicators } = useAppContext();
+  const {
+    theme,
+    allIndicators,
+    indicatorParamsMap,
+    setIndicatorParams,
+    resetIndicatorParams,
+    overlayInstances,
+    addOverlayInstance,
+    toggleSingleOverlay,
+    removeOverlayInstance,
+    updateOverlayInstanceParams,
+    resetOverlayInstanceParams,
+  } = useAppContext();
   const [category, setCategory] = useState<"ALL" | IndicatorCategory>("ALL");
+  const [tuningKey, setTuningKey] = useState<string | null>(null);
 
   const filteredIndicators = useMemo(() => {
     const base =
@@ -44,11 +59,6 @@ export function IndicatorGuideModal({
   }, [allIndicators, category, initialFocusId]);
 
   if (!open) return null;
-
-  const isIndicatorActive = (ind: IndicatorDefinition) =>
-    ind.placement === "overlay"
-      ? activeOverlayIds.includes(ind.id)
-      : activeOscillatorId === ind.id;
 
   return (
     <div
@@ -106,8 +116,38 @@ export function IndicatorGuideModal({
 
         <div className="min-h-0 flex-1 overflow-y-auto divide-y divide-[var(--border-subtle)]">
           {filteredIndicators.map((ind) => {
-            const active = isIndicatorActive(ind);
-            const ready = availableBars >= ind.minBars;
+            const instances =
+              ind.placement === "overlay"
+                ? overlayInstances.filter((inst) => inst.indicatorId === ind.id)
+                : [];
+            const singleOverlayInst =
+              !ind.allowMultiple && ind.placement === "overlay"
+                ? instances[0] ?? null
+                : null;
+            const active =
+              ind.placement === "overlay"
+                ? instances.length > 0
+                : activeOscillatorId === ind.id;
+
+            const primaryParams = singleOverlayInst
+              ? singleOverlayInst.params
+              : instances[0]?.params ?? indicatorParamsMap[ind.id] ?? {};
+            const minBars = getIndicatorMinBars(ind, primaryParams);
+            const displayName = ind.allowMultiple
+              ? ind.name
+              : getIndicatorName(ind, primaryParams);
+            const formula = ind.allowMultiple
+              ? ind.formula
+              : getIndicatorFormula(ind, primaryParams);
+            const hasParams = Boolean(ind.params?.length);
+            const isModified =
+              !ind.allowMultiple &&
+              areIndicatorParamsModified(ind, primaryParams);
+            const ready = availableBars >= minBars;
+            const canAddMore =
+              Boolean(ind.allowMultiple) &&
+              instances.length < (ind.maxInstances ?? 4);
+
             return (
               <div
                 key={ind.id}
@@ -118,47 +158,227 @@ export function IndicatorGuideModal({
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-[0.875rem] font-semibold text-[var(--text-primary)]">
-                      {ind.name}
+                      {displayName}
                     </span>
                     <span className="rounded border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-1.5 py-0.5 text-[0.6875rem] text-[var(--text-secondary)]">
                       {ind.placement === "overlay" ? "Overlay" : "Oscillator"} ·{" "}
                       {ind.category}
                     </span>
-                    <span
-                      className={`rounded px-1.5 py-0.5 font-mono text-[0.6875rem] ${
-                        ready
-                          ? "bg-[var(--bull-bg)] text-[var(--bull)]"
-                          : "bg-[var(--bear-bg)] text-[var(--bear)]"
-                      }`}
-                    >
-                      {ready
-                        ? `Ready (min ${ind.minBars}d)`
-                        : `Needs ${ind.minBars}d (${availableBars}/${ind.minBars})`}
-                    </span>
+                    {ind.allowMultiple ? (
+                      <span className="rounded bg-[var(--bg-muted)] px-1.5 py-0.5 font-mono text-[0.6875rem] text-[var(--text-secondary)]">
+                        {instances.length} active
+                      </span>
+                    ) : (
+                      <span
+                        className={`rounded px-1.5 py-0.5 font-mono text-[0.6875rem] ${
+                          ready
+                            ? "bg-[var(--bull-bg)] text-[var(--bull)]"
+                            : "bg-[var(--bear-bg)] text-[var(--bear)]"
+                        }`}
+                      >
+                        {ready
+                          ? `Ready (min ${minBars})`
+                          : `Needs ${minBars} (${availableBars}/${minBars})`}
+                      </span>
+                    )}
+                    {isModified && (
+                      <span className="rounded bg-[var(--bg-muted)] px-1.5 py-0.5 font-mono text-[0.625rem] font-semibold uppercase text-[var(--text-secondary)]">
+                        Custom
+                      </span>
+                    )}
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (ind.placement === "overlay") {
-                        onToggleOverlay(ind.id);
-                      } else {
-                        onSelectOscillator(active ? "none" : ind.id);
-                      }
-                    }}
-                    className={`rounded-md px-3 py-1 text-xs font-medium transition-colors ${
-                      active
-                        ? "bg-[var(--sel-bg)] text-[var(--sel-fg)] font-semibold"
-                        : "border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-muted)]"
-                    }`}
-                  >
-                    {active ? "Enabled" : "Enable"}
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    {ind.allowMultiple ? (
+                      <button
+                        type="button"
+                        disabled={!canAddMore}
+                        onClick={() => {
+                          const createdId = addOverlayInstance(ind.id);
+                          if (createdId) setTuningKey(createdId);
+                        }}
+                        className="flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-muted)] disabled:opacity-40"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        <span>
+                          Add{" "}
+                          {getIndicatorName(
+                            ind,
+                            getNextOverlaySequenceParams(
+                              ind,
+                              instances.map((i) => i.params)
+                            )
+                          )}
+                        </span>
+                      </button>
+                    ) : (
+                      <>
+                        {hasParams && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setTuningKey((cur) =>
+                                cur === ind.id ? null : ind.id
+                              )
+                            }
+                            className={`flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
+                              tuningKey === ind.id
+                                ? "border-[var(--border-strong)] bg-[var(--bg-hover)] text-[var(--text-primary)]"
+                                : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                            }`}
+                          >
+                            <SlidersHorizontal className="h-3 w-3" />
+                            <span>Parameters</span>
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (ind.placement === "overlay") {
+                              toggleSingleOverlay(ind.id);
+                            } else {
+                              onSelectOscillator(active ? "none" : ind.id);
+                            }
+                          }}
+                          className={`rounded-md px-3 py-1 text-xs font-medium transition-colors ${
+                            active
+                              ? "bg-[var(--sel-bg)] text-[var(--sel-fg)] font-semibold"
+                              : "border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-muted)]"
+                          }`}
+                        >
+                          {active ? "Enabled" : "Enable"}
+                        </button>
+                      </>
+                    )}
+                  </div>
                 </div>
 
                 <p className="mt-2 text-[0.8125rem] leading-relaxed text-[var(--text-secondary)]">
                   {ind.summary}
                 </p>
+
+                {ind.allowMultiple && instances.length > 0 && (
+                  <div className="mt-2.5 space-y-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {instances.map((inst) => {
+                        const instName = getIndicatorName(ind, inst.params);
+                        const instMin = getIndicatorMinBars(ind, inst.params);
+                        const instReady = availableBars >= instMin;
+                        const dotColor = getIndicatorSwatch(
+                          ind,
+                          theme === "dark",
+                          inst.colorIndex
+                        );
+                        const isTuningInst = tuningKey === inst.instanceId;
+
+                        return (
+                          <div
+                            key={inst.instanceId}
+                            className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs ${
+                              isTuningInst
+                                ? "border-[var(--border-strong)] bg-[var(--bg-hover)]"
+                                : "border-[var(--border-subtle)] bg-[var(--bg-canvas)]"
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setTuningKey((cur) =>
+                                  cur === inst.instanceId
+                                    ? null
+                                    : inst.instanceId
+                                )
+                              }
+                              className="inline-flex items-center gap-1.5 font-mono font-medium text-[var(--text-primary)]"
+                            >
+                              {dotColor && (
+                                <span
+                                  className="h-2 w-2 rounded-full"
+                                  style={{ backgroundColor: dotColor }}
+                                />
+                              )}
+                              <span>{instName}</span>
+                              {!instReady && (
+                                <span className="text-[0.6875rem] text-[var(--warn)]">
+                                  ({availableBars}/{instMin})
+                                </span>
+                              )}
+                              <SlidersHorizontal className="h-3 w-3 text-[var(--text-muted)]" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Remove ${instName}`}
+                              onClick={() => {
+                                if (isTuningInst) setTuningKey(null);
+                                removeOverlayInstance(inst.instanceId);
+                              }}
+                              className="rounded p-0.5 text-[var(--text-muted)] hover:bg-[var(--bear-bg)] hover:text-[var(--bear)]"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {instances.some((inst) => inst.instanceId === tuningKey) && (
+                      <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3">
+                        {(() => {
+                          const target = instances.find(
+                            (inst) => inst.instanceId === tuningKey
+                          );
+                          if (!target) return null;
+                          return (
+                            <IndicatorParamsEditor
+                              indicator={ind}
+                              params={target.params}
+                              availableBars={availableBars}
+                              onChange={(next) =>
+                                updateOverlayInstanceParams(
+                                  target.instanceId,
+                                  next
+                                )
+                              }
+                              onReset={() =>
+                                resetOverlayInstanceParams(target.instanceId)
+                              }
+                            />
+                          );
+                        })()}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {!ind.allowMultiple && hasParams && tuningKey === ind.id && (
+                  <div className="mt-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3">
+                    <IndicatorParamsEditor
+                      indicator={ind}
+                      params={primaryParams}
+                      availableBars={availableBars}
+                      onChange={(next) => {
+                        if (singleOverlayInst) {
+                          updateOverlayInstanceParams(
+                            singleOverlayInst.instanceId,
+                            next
+                          );
+                        } else {
+                          setIndicatorParams(ind.id, next);
+                        }
+                      }}
+                      onReset={() => {
+                        if (singleOverlayInst) {
+                          resetOverlayInstanceParams(
+                            singleOverlayInst.instanceId
+                          );
+                        } else {
+                          resetIndicatorParams(ind.id);
+                        }
+                      }}
+                    />
+                  </div>
+                )}
 
                 <div className="mt-2.5 grid grid-cols-1 gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2.5 sm:grid-cols-2">
                   <div>
@@ -174,7 +394,7 @@ export function IndicatorGuideModal({
                       Formula
                     </div>
                     <code className="mt-0.5 block font-mono text-xs text-[var(--text-secondary)]">
-                      {ind.formula}
+                      {formula}
                     </code>
                   </div>
                 </div>

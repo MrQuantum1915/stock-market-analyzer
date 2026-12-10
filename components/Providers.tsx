@@ -24,8 +24,17 @@ import {
 } from "@/lib/bhavcopy/storage";
 import type { BhavcopySession } from "@/lib/bhavcopy/types";
 import type { FetchDateReport, FetchDateStatus } from "@/lib/bhavcopy/nse-fetch";
-import { BUILTIN_INDICATORS } from "@/lib/indicators/registry";
-import type { IndicatorDefinition } from "@/lib/indicators/types";
+import {
+  areIndicatorParamsModified,
+  BUILTIN_INDICATORS,
+  getNextOverlaySequenceParams,
+  resolveIndicatorParams,
+} from "@/lib/indicators/registry";
+import type {
+  IndicatorDefinition,
+  IndicatorParamValues,
+  OverlayInstance,
+} from "@/lib/indicators/types";
 
 export type ThemeMode = "light" | "dark";
 
@@ -81,6 +90,21 @@ interface AppContextValue {
   ) => void;
   resetSettings: () => void;
   allIndicators: IndicatorDefinition[];
+  indicatorParamsMap: Record<string, IndicatorParamValues>;
+  getIndicatorParams: (indicatorId: string) => IndicatorParamValues;
+  setIndicatorParams: (indicatorId: string, next: IndicatorParamValues) => void;
+  resetIndicatorParams: (indicatorId?: string) => void;
+  overlayInstances: OverlayInstance[];
+  addOverlayInstance: (indicatorId: string) => string | null;
+  toggleSingleOverlay: (indicatorId: string) => void;
+  removeOverlayInstance: (instanceId: string) => void;
+  updateOverlayInstanceParams: (
+    instanceId: string,
+    next: IndicatorParamValues
+  ) => void;
+  resetOverlayInstanceParams: (instanceId: string) => void;
+  clearOverlayInstances: () => void;
+  resetOverlayDefaults: () => void;
   sessions: BhavcopySession[];
   activeSession: BhavcopySession | null;
   activeDate: string;
@@ -111,6 +135,18 @@ const THEME_STORAGE_KEY = "mb-theme";
 const SCALE_STORAGE_KEY = "mb-ui-scale";
 const SETTINGS_STORAGE_KEY = "mb-bhavcopy-settings";
 const SETTINGS_DEFAULT_JSON = JSON.stringify(DEFAULT_SETTINGS);
+const INDICATOR_PARAMS_STORAGE_KEY = "mb-indicator-params-v1";
+const INDICATOR_PARAMS_EMPTY_JSON = "{}";
+const OVERLAY_INSTANCES_STORAGE_KEY = "mb-overlay-instances-v1";
+const DEFAULT_OVERLAY_INSTANCES: OverlayInstance[] = BUILTIN_INDICATORS.filter(
+  (ind) => ind.placement === "overlay" && ind.defaultEnabled
+).map((ind) => ({
+  instanceId: ind.allowMultiple ? `${ind.id}-1` : ind.id,
+  indicatorId: ind.id,
+  params: resolveIndicatorParams(ind),
+  colorIndex: 0,
+}));
+const DEFAULT_OVERLAY_INSTANCES_JSON = JSON.stringify(DEFAULT_OVERLAY_INSTANCES);
 const DEFAULT_UI_SCALE = 1;
 const MIN_UI_SCALE = 0.85;
 const MAX_UI_SCALE = 1.3;
@@ -125,7 +161,9 @@ function subscribePref(cb: () => void) {
     if (
       e.key === THEME_STORAGE_KEY ||
       e.key === SETTINGS_STORAGE_KEY ||
-      e.key === SCALE_STORAGE_KEY
+      e.key === SCALE_STORAGE_KEY ||
+      e.key === INDICATOR_PARAMS_STORAGE_KEY ||
+      e.key === OVERLAY_INSTANCES_STORAGE_KEY
     ) {
       cb();
     }
@@ -173,6 +211,28 @@ function getSettingsSnapshot(): string {
   }
 }
 
+function getIndicatorParamsSnapshot(): string {
+  try {
+    return (
+      localStorage.getItem(INDICATOR_PARAMS_STORAGE_KEY) ??
+      INDICATOR_PARAMS_EMPTY_JSON
+    );
+  } catch {
+    return INDICATOR_PARAMS_EMPTY_JSON;
+  }
+}
+
+function getOverlayInstancesSnapshot(): string {
+  try {
+    return (
+      localStorage.getItem(OVERLAY_INSTANCES_STORAGE_KEY) ??
+      DEFAULT_OVERLAY_INSTANCES_JSON
+    );
+  } catch {
+    return DEFAULT_OVERLAY_INSTANCES_JSON;
+  }
+}
+
 export function Providers({ children }: { children: React.ReactNode }) {
   const theme = useSyncExternalStore<ThemeMode>(
     subscribePref,
@@ -197,7 +257,271 @@ export function Providers({ children }: { children: React.ReactNode }) {
     }
   }, [settingsJson]);
 
+  const indicatorParamsJson = useSyncExternalStore<string>(
+    subscribePref,
+    getIndicatorParamsSnapshot,
+    () => INDICATOR_PARAMS_EMPTY_JSON
+  );
+  const rawIndicatorParams = useMemo<Record<string, IndicatorParamValues>>(() => {
+    try {
+      const parsed = JSON.parse(indicatorParamsJson);
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch {
+      return {};
+    }
+  }, [indicatorParamsJson]);
+
+  const overlayInstancesJson = useSyncExternalStore<string>(
+    subscribePref,
+    getOverlayInstancesSnapshot,
+    () => DEFAULT_OVERLAY_INSTANCES_JSON
+  );
+
   const allIndicators = BUILTIN_INDICATORS;
+
+  const indicatorParamsMap = useMemo<Record<string, IndicatorParamValues>>(() => {
+    const out: Record<string, IndicatorParamValues> = {};
+    for (const ind of allIndicators) {
+      out[ind.id] = resolveIndicatorParams(ind, rawIndicatorParams[ind.id]);
+    }
+    return out;
+  }, [allIndicators, rawIndicatorParams]);
+
+  const overlayInstances = useMemo<OverlayInstance[]>(() => {
+    try {
+      const parsed = JSON.parse(overlayInstancesJson);
+      if (!Array.isArray(parsed)) return DEFAULT_OVERLAY_INSTANCES;
+      const valid: OverlayInstance[] = [];
+      const seenIds = new Set<string>();
+      for (const item of parsed) {
+        if (!item || typeof item !== "object") continue;
+        const ind = allIndicators.find(
+          (i) => i.id === item.indicatorId && i.placement === "overlay"
+        );
+        if (!ind) continue;
+        const instanceId =
+          typeof item.instanceId === "string" && item.instanceId
+            ? item.instanceId
+            : ind.id;
+        if (seenIds.has(instanceId)) continue;
+        seenIds.add(instanceId);
+        valid.push({
+          instanceId,
+          indicatorId: ind.id,
+          params: resolveIndicatorParams(
+            ind,
+            item.params && typeof item.params === "object"
+              ? item.params
+              : rawIndicatorParams[ind.id]
+          ),
+          colorIndex:
+            typeof item.colorIndex === "number" && Number.isFinite(item.colorIndex)
+              ? item.colorIndex
+              : 0,
+        });
+      }
+      return valid;
+    } catch {
+      return DEFAULT_OVERLAY_INSTANCES;
+    }
+  }, [overlayInstancesJson, allIndicators, rawIndicatorParams]);
+
+  const persistOverlayInstances = useCallback((next: OverlayInstance[]) => {
+    try {
+      localStorage.setItem(OVERLAY_INSTANCES_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+    emitPrefChange();
+  }, []);
+
+  const getIndicatorParams = useCallback(
+    (indicatorId: string): IndicatorParamValues => {
+      return indicatorParamsMap[indicatorId] ?? {};
+    },
+    [indicatorParamsMap]
+  );
+
+  const setIndicatorParams = useCallback(
+    (indicatorId: string, next: IndicatorParamValues) => {
+      const ind = allIndicators.find((item) => item.id === indicatorId);
+      if (!ind || !ind.params || ind.params.length === 0) return;
+      const resolved = resolveIndicatorParams(ind, next);
+      const updated = { ...rawIndicatorParams };
+      if (areIndicatorParamsModified(ind, resolved)) {
+        updated[indicatorId] = resolved;
+      } else {
+        delete updated[indicatorId];
+      }
+      try {
+        localStorage.setItem(
+          INDICATOR_PARAMS_STORAGE_KEY,
+          JSON.stringify(updated)
+        );
+      } catch {
+        // ignore
+      }
+      emitPrefChange();
+    },
+    [allIndicators, rawIndicatorParams]
+  );
+
+  const resetIndicatorParams = useCallback(
+    (indicatorId?: string) => {
+      let updated: Record<string, IndicatorParamValues> = {};
+      if (indicatorId) {
+        updated = { ...rawIndicatorParams };
+        delete updated[indicatorId];
+      }
+      try {
+        localStorage.setItem(
+          INDICATOR_PARAMS_STORAGE_KEY,
+          JSON.stringify(updated)
+        );
+      } catch {
+        // ignore
+      }
+      emitPrefChange();
+    },
+    [rawIndicatorParams]
+  );
+
+  const addOverlayInstance = useCallback(
+    (indicatorId: string): string | null => {
+      const ind = allIndicators.find(
+        (item) => item.id === indicatorId && item.placement === "overlay"
+      );
+      if (!ind) return null;
+
+      const existing = overlayInstances.filter(
+        (inst) => inst.indicatorId === indicatorId
+      );
+      if (!ind.allowMultiple) {
+        if (existing.length > 0) return existing[0].instanceId;
+        const nextInst: OverlayInstance = {
+          instanceId: ind.id,
+          indicatorId: ind.id,
+          params: resolveIndicatorParams(ind, rawIndicatorParams[ind.id]),
+          colorIndex: 0,
+        };
+        persistOverlayInstances([...overlayInstances, nextInst]);
+        return nextInst.instanceId;
+      }
+
+      const maxCount = ind.maxInstances ?? 4;
+      if (existing.length >= maxCount) return null;
+
+      const usedColors = new Set(existing.map((e) => e.colorIndex));
+      let colorIndex = 0;
+      while (usedColors.has(colorIndex)) colorIndex++;
+
+      const chosenParams = getNextOverlaySequenceParams(
+        ind,
+        existing.map((e) => e.params)
+      );
+
+      const usedIds = new Set(overlayInstances.map((o) => o.instanceId));
+      let suffix = 1;
+      while (usedIds.has(`${ind.id}-${suffix}`)) suffix++;
+      const instanceId = `${ind.id}-${suffix}`;
+
+      persistOverlayInstances([
+        ...overlayInstances,
+        {
+          instanceId,
+          indicatorId: ind.id,
+          params: chosenParams,
+          colorIndex,
+        },
+      ]);
+      return instanceId;
+    },
+    [allIndicators, overlayInstances, rawIndicatorParams, persistOverlayInstances]
+  );
+
+  const toggleSingleOverlay = useCallback(
+    (indicatorId: string) => {
+      const ind = allIndicators.find(
+        (item) => item.id === indicatorId && item.placement === "overlay"
+      );
+      if (!ind) return;
+      const hasAny = overlayInstances.some(
+        (inst) => inst.indicatorId === indicatorId
+      );
+      if (hasAny) {
+        persistOverlayInstances(
+          overlayInstances.filter((inst) => inst.indicatorId !== indicatorId)
+        );
+      } else {
+        addOverlayInstance(indicatorId);
+      }
+    },
+    [allIndicators, overlayInstances, persistOverlayInstances, addOverlayInstance]
+  );
+
+  const removeOverlayInstance = useCallback(
+    (instanceId: string) => {
+      persistOverlayInstances(
+        overlayInstances.filter((inst) => inst.instanceId !== instanceId)
+      );
+    },
+    [overlayInstances, persistOverlayInstances]
+  );
+
+  const updateOverlayInstanceParams = useCallback(
+    (instanceId: string, next: IndicatorParamValues) => {
+      const target = overlayInstances.find(
+        (inst) => inst.instanceId === instanceId
+      );
+      if (!target) return;
+      const ind = allIndicators.find((item) => item.id === target.indicatorId);
+      if (!ind) return;
+      const resolved = resolveIndicatorParams(ind, next);
+      persistOverlayInstances(
+        overlayInstances.map((inst) =>
+          inst.instanceId === instanceId ? { ...inst, params: resolved } : inst
+        )
+      );
+      if (!ind.allowMultiple) {
+        setIndicatorParams(ind.id, resolved);
+      }
+    },
+    [overlayInstances, allIndicators, persistOverlayInstances, setIndicatorParams]
+  );
+
+  const resetOverlayInstanceParams = useCallback(
+    (instanceId: string) => {
+      const target = overlayInstances.find(
+        (inst) => inst.instanceId === instanceId
+      );
+      if (!target) return;
+      const ind = allIndicators.find((item) => item.id === target.indicatorId);
+      if (!ind) return;
+      const defaults = resolveIndicatorParams(ind);
+      persistOverlayInstances(
+        overlayInstances.map((inst) =>
+          inst.instanceId === instanceId ? { ...inst, params: defaults } : inst
+        )
+      );
+      if (!ind.allowMultiple) {
+        resetIndicatorParams(ind.id);
+      }
+    },
+    [
+      overlayInstances,
+      allIndicators,
+      persistOverlayInstances,
+      resetIndicatorParams,
+    ]
+  );
+
+  const clearOverlayInstances = useCallback(() => {
+    persistOverlayInstances([]);
+  }, [persistOverlayInstances]);
+
+  const resetOverlayDefaults = useCallback(() => {
+    persistOverlayInstances(DEFAULT_OVERLAY_INSTANCES);
+  }, [persistOverlayInstances]);
 
   const [sessions, setSessions] = useState<BhavcopySession[]>([]);
   const [activeDate, setActiveDate] = useState<string>("");
@@ -816,6 +1140,18 @@ export function Providers({ children }: { children: React.ReactNode }) {
     updateSetting,
     resetSettings,
     allIndicators,
+    indicatorParamsMap,
+    getIndicatorParams,
+    setIndicatorParams,
+    resetIndicatorParams,
+    overlayInstances,
+    addOverlayInstance,
+    toggleSingleOverlay,
+    removeOverlayInstance,
+    updateOverlayInstanceParams,
+    resetOverlayInstanceParams,
+    clearOverlayInstances,
+    resetOverlayDefaults,
     sessions,
     activeSession,
     activeDate,

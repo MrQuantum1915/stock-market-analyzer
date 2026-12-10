@@ -9,6 +9,7 @@ import {
   EyeOff,
   HelpCircle,
   Layers,
+  Plus,
   RotateCcw,
   SlidersHorizontal,
   Upload,
@@ -22,9 +23,17 @@ import {
   computePriceLevels,
   type LevelGroupId,
 } from "@/lib/indicators/levels";
+import {
+  areIndicatorParamsModified,
+  getIndicatorMinBars,
+  getIndicatorName,
+  getIndicatorSwatch,
+  getNextOverlaySequenceParams,
+} from "@/lib/indicators/registry";
 import { fmtCr, fmtPct, fmtPrice } from "@/lib/format";
 import { CandlestickChart } from "./CandlestickChart";
 import { IndicatorGuideModal } from "./IndicatorGuideModal";
+import { IndicatorParamsEditor } from "./IndicatorParamsEditor";
 import { LevelsGuideModal } from "./LevelsGuideModal";
 import { LevelsPanel } from "./LevelsPanel";
 import { SelectMenu } from "./SelectMenu";
@@ -50,6 +59,16 @@ export function BhavcopyWorkspace({ initialTab = "chart" }: { initialTab?: Works
     uiScale,
     setUiScale,
     allIndicators,
+    indicatorParamsMap,
+    setIndicatorParams,
+    resetIndicatorParams,
+    overlayInstances,
+    addOverlayInstance,
+    toggleSingleOverlay,
+    removeOverlayInstance,
+    updateOverlayInstanceParams,
+    resetOverlayInstanceParams,
+    clearOverlayInstances,
     sessions,
     activeSession,
     loading,
@@ -64,13 +83,12 @@ export function BhavcopyWorkspace({ initialTab = "chart" }: { initialTab?: Works
   const [selectedId, setSelectedId] = useState<string>("");
   const [chartMode, setChartMode] = useState<ChartMode>("security");
   const [timeframe, setTimeframe] = useState<ChartTimeframe>("daily");
-  const [activeOverlayIds, setActiveOverlayIds] = useState<string[]>(() =>
-    allIndicators
-      .filter((i) => i.placement === "overlay" && i.defaultEnabled)
-      .map((i) => i.id)
-  );
   const [activeOscillatorId, setActiveOscillatorId] = useState<string>("rsi");
   const [indicatorsMenuOpen, setIndicatorsMenuOpen] = useState(false);
+  const [expandedOverlayParamId, setExpandedOverlayParamId] = useState<string | null>(
+    null
+  );
+  const [oscParamsOpen, setOscParamsOpen] = useState(false);
   const [settingsMenuOpen, setSettingsMenuOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [guideFocusId, setGuideFocusId] = useState<string | null>(null);
@@ -84,6 +102,7 @@ export function BhavcopyWorkspace({ initialTab = "chart" }: { initialTab?: Works
   const [dragging, setDragging] = useState(false);
 
   const indMenuRef = useRef<HTMLDivElement | null>(null);
+  const oscMenuRef = useRef<HTMLDivElement | null>(null);
   const setMenuRef = useRef<HTMLDivElement | null>(null);
 
   const overlayOptions = useMemo(
@@ -96,11 +115,18 @@ export function BhavcopyWorkspace({ initialTab = "chart" }: { initialTab?: Works
     [allIndicators]
   );
 
-  const toggleOverlayId = (id: string) => {
-    setActiveOverlayIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-    );
-  };
+  const activeOscillator = useMemo(
+    () => oscillatorOptions.find((i) => i.id === activeOscillatorId) ?? null,
+    [oscillatorOptions, activeOscillatorId]
+  );
+
+  const activeOscHasParams = Boolean(activeOscillator?.params?.length);
+  const activeOscParams = activeOscillator
+    ? indicatorParamsMap[activeOscillator.id] ?? {}
+    : {};
+  const activeOscModified = activeOscillator
+    ? areIndicatorParamsModified(activeOscillator, activeOscParams)
+    : false;
 
   const toggleLevelGroup = (group: LevelGroupId) => {
     setActiveLevelGroups((prev) =>
@@ -113,12 +139,26 @@ export function BhavcopyWorkspace({ initialTab = "chart" }: { initialTab?: Works
       if (indMenuRef.current && !indMenuRef.current.contains(e.target as Node)) {
         setIndicatorsMenuOpen(false);
       }
+      if (oscMenuRef.current && !oscMenuRef.current.contains(e.target as Node)) {
+        setOscParamsOpen(false);
+      }
       if (setMenuRef.current && !setMenuRef.current.contains(e.target as Node)) {
         setSettingsMenuOpen(false);
       }
     };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIndicatorsMenuOpen(false);
+        setOscParamsOpen(false);
+        setSettingsMenuOpen(false);
+      }
+    };
     document.addEventListener("mousedown", onOutside);
-    return () => document.removeEventListener("mousedown", onOutside);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onOutside);
+      window.removeEventListener("keydown", onKey);
+    };
   }, []);
 
   const selectedSecurity = useMemo<SecurityRecord | null>(() => {
@@ -209,9 +249,7 @@ export function BhavcopyWorkspace({ initialTab = "chart" }: { initialTab?: Works
     return levelsReport.allLevels.filter((lvl) => activeSet.has(lvl.group));
   }, [levelsReport, activeLevelGroups, settings.showLevelLines]);
 
-  const activeOverlayCount = activeOverlayIds.filter((id) =>
-    overlayOptions.some((o) => o.id === id)
-  ).length;
+  const activeOverlayCount = overlayInstances.length;
 
   const marketTapeSlot =
     activeSession && settings.showMarketTape ? (
@@ -618,7 +656,7 @@ export function BhavcopyWorkspace({ initialTab = "chart" }: { initialTab?: Works
                           </button>
 
                           {indicatorsMenuOpen && (
-                            <div className="absolute top-9 left-0 z-40 w-80 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-xl">
+                            <div className="absolute top-9 left-0 z-40 w-[22rem] rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-xl">
                               <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-3 py-2">
                                 <span className="text-[0.6875rem] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                                   Chart Overlays
@@ -626,7 +664,10 @@ export function BhavcopyWorkspace({ initialTab = "chart" }: { initialTab?: Works
                                 {activeOverlayCount > 0 && (
                                   <button
                                     type="button"
-                                    onClick={() => setActiveOverlayIds([])}
+                                    onClick={() => {
+                                      clearOverlayInstances();
+                                      setExpandedOverlayParamId(null);
+                                    }}
                                     className="text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                                   >
                                     Clear all
@@ -634,77 +675,414 @@ export function BhavcopyWorkspace({ initialTab = "chart" }: { initialTab?: Works
                                 )}
                               </div>
 
-                              <div className="flex flex-col gap-0.5 p-1.5">
+                              <div className="flex max-h-[26rem] flex-col divide-y divide-[var(--border-subtle)]/60 overflow-y-auto p-1.5">
                                 {overlayOptions.map((opt) => {
-                                  const checked = activeOverlayIds.includes(opt.id);
-                                  const needsMore = chartBars.length < opt.minBars;
-                                  const swatchSample = opt.compute(chartBars, theme === "dark")[0];
-                                  const dotColor = swatchSample
-                                    ? theme === "dark"
-                                      ? swatchSample.colorDark
-                                      : swatchSample.colorLight
-                                    : undefined;
-                                  return (
-                                    <div
-                                      key={opt.id}
-                                      className={`flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-xs transition-colors ${
-                                        checked
-                                          ? "bg-[var(--bg-hover)]"
-                                          : "hover:bg-[var(--bg-hover)]"
-                                      }`}
-                                    >
-                                      <button
-                                        type="button"
-                                        onClick={() => toggleOverlayId(opt.id)}
-                                        className="flex flex-1 items-center gap-2.5 text-left min-w-0"
-                                      >
-                                        <span
-                                          className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors ${
-                                            checked
-                                              ? "border-transparent bg-[var(--sel-bg)] text-[var(--sel-fg)]"
-                                              : "border-[var(--border-strong)] bg-[var(--bg-canvas)]"
-                                          }`}
-                                        >
-                                          {checked && <Check className="h-3 w-3" />}
-                                        </span>
-                                        <span className="min-w-0 flex-1">
-                                          <span className="flex items-center gap-1.5 truncate font-medium text-[var(--text-primary)]">
-                                            {dotColor && (
-                                              <span
-                                                className="h-2 w-2 shrink-0 rounded-full"
-                                                style={{ backgroundColor: dotColor }}
-                                              />
-                                            )}
-                                            <span className="truncate">{opt.name}</span>
-                                          </span>
-                                          <span className="block text-[0.6875rem] text-[var(--text-muted)]">
-                                            {opt.category}
-                                          </span>
-                                        </span>
-                                      </button>
-                                      <div className="flex shrink-0 items-center gap-2">
-                                        {needsMore ? (
-                                          <span className="rounded bg-[var(--warn-bg)] px-1.5 py-0.5 font-mono text-[0.6875rem] text-[var(--warn)]">
-                                            min {opt.minBars}{barUnit}
-                                          </span>
-                                        ) : (
-                                          <span className="font-mono text-[0.6875rem] text-[var(--bull)]">
-                                            Ready
-                                          </span>
+                                  const instances = overlayInstances.filter(
+                                    (inst) => inst.indicatorId === opt.id
+                                  );
+
+                                  if (opt.allowMultiple) {
+                                    const maxCount = opt.maxInstances ?? 4;
+                                    const canAddMore = instances.length < maxCount;
+                                    const nextSeqParams = getNextOverlaySequenceParams(
+                                      opt,
+                                      instances.map((i) => i.params)
+                                    );
+                                    const nextSeqName = getIndicatorName(
+                                      opt,
+                                      nextSeqParams
+                                    );
+
+                                    if (instances.length === 0) {
+                                      const minBars = getIndicatorMinBars(
+                                        opt,
+                                        nextSeqParams
+                                      );
+                                      const needsMore = chartBars.length < minBars;
+                                      const dotColor = getIndicatorSwatch(
+                                        opt,
+                                        theme === "dark",
+                                        0
+                                      );
+
+                                      return (
+                                        <div key={opt.id} className="py-0.5 first:pt-0 last:pb-0">
+                                          <div className="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-xs transition-colors hover:bg-[var(--bg-hover)]">
+                                            <button
+                                              type="button"
+                                              onClick={() => addOverlayInstance(opt.id)}
+                                              className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                                            >
+                                              <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded border border-[var(--border-strong)] bg-[var(--bg-canvas)] transition-colors" />
+                                              <span className="min-w-0 flex-1">
+                                                <span className="flex items-center gap-1.5 truncate font-medium text-[var(--text-primary)]">
+                                                  {dotColor && (
+                                                    <span
+                                                      className="h-2 w-2 shrink-0 rounded-full"
+                                                      style={{
+                                                        backgroundColor: dotColor,
+                                                      }}
+                                                    />
+                                                  )}
+                                                  <span className="truncate">
+                                                    {nextSeqName}
+                                                  </span>
+                                                </span>
+                                                <span className="block text-[0.6875rem] text-[var(--text-muted)]">
+                                                  {opt.category}
+                                                </span>
+                                              </span>
+                                            </button>
+
+                                            <div className="flex shrink-0 items-center gap-1">
+                                              {needsMore ? (
+                                                <span className="mr-0.5 rounded bg-[var(--warn-bg)] px-1.5 py-0.5 font-mono text-[0.6875rem] text-[var(--warn)]">
+                                                  min {minBars}
+                                                  {barUnit}
+                                                </span>
+                                              ) : (
+                                                <span className="mr-0.5 font-mono text-[0.6875rem] text-[var(--bull)]">
+                                                  Ready
+                                                </span>
+                                              )}
+                                              <button
+                                                type="button"
+                                                title={`About ${opt.name}`}
+                                                onClick={() => {
+                                                  setGuideFocusId(opt.id);
+                                                  setGuideOpen(true);
+                                                  setIndicatorsMenuOpen(false);
+                                                }}
+                                                className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
+                                              >
+                                                <HelpCircle className="h-3.5 w-3.5" />
+                                              </button>
+                                            </div>
+                                          </div>
+                                        </div>
+                                      );
+                                    }
+
+                                    return (
+                                      <div key={opt.id} className="py-0.5 first:pt-0 last:pb-0">
+                                        {instances.map((inst, idx) => {
+                                          const minBars = getIndicatorMinBars(
+                                            opt,
+                                            inst.params
+                                          );
+                                          const displayName = getIndicatorName(
+                                            opt,
+                                            inst.params
+                                          );
+                                          const needsMore =
+                                            chartBars.length < minBars;
+                                          const dotColor = getIndicatorSwatch(
+                                            opt,
+                                            theme === "dark",
+                                            inst.colorIndex
+                                          );
+                                          const isExpanded =
+                                            expandedOverlayParamId ===
+                                            inst.instanceId;
+
+                                          return (
+                                            <div key={inst.instanceId} className="rounded-md">
+                                              <div
+                                                className={`flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-xs transition-colors ${
+                                                  isExpanded
+                                                    ? "bg-[var(--bg-hover)]"
+                                                    : "hover:bg-[var(--bg-hover)]"
+                                                }`}
+                                              >
+                                                <button
+                                                  type="button"
+                                                  title={`Remove ${displayName}`}
+                                                  onClick={() => {
+                                                    if (isExpanded) {
+                                                      setExpandedOverlayParamId(null);
+                                                    }
+                                                    removeOverlayInstance(
+                                                      inst.instanceId
+                                                    );
+                                                  }}
+                                                  className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                                                >
+                                                  <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded border border-transparent bg-[var(--sel-bg)] text-[var(--sel-fg)] transition-colors">
+                                                    <Check className="h-3 w-3" />
+                                                  </span>
+                                                  <span className="min-w-0 flex-1">
+                                                    <span className="flex items-center gap-1.5 truncate font-medium text-[var(--text-primary)]">
+                                                      {dotColor && (
+                                                        <span
+                                                          className="h-2 w-2 shrink-0 rounded-full"
+                                                          style={{
+                                                            backgroundColor:
+                                                              dotColor,
+                                                          }}
+                                                        />
+                                                      )}
+                                                      <span className="truncate">
+                                                        {displayName}
+                                                      </span>
+                                                    </span>
+                                                    {idx === 0 && (
+                                                      <span className="block text-[0.6875rem] text-[var(--text-muted)]">
+                                                        {opt.category}
+                                                      </span>
+                                                    )}
+                                                  </span>
+                                                </button>
+
+                                                <div className="flex shrink-0 items-center gap-1">
+                                                  {needsMore ? (
+                                                    <span className="mr-0.5 rounded bg-[var(--warn-bg)] px-1.5 py-0.5 font-mono text-[0.6875rem] text-[var(--warn)]">
+                                                      min {minBars}
+                                                      {barUnit}
+                                                    </span>
+                                                  ) : (
+                                                    <span className="mr-0.5 font-mono text-[0.6875rem] text-[var(--bull)]">
+                                                      Ready
+                                                    </span>
+                                                  )}
+                                                  <button
+                                                    type="button"
+                                                    aria-expanded={isExpanded}
+                                                    title={`Configure ${displayName} parameters`}
+                                                    onClick={() =>
+                                                      setExpandedOverlayParamId(
+                                                        (cur) =>
+                                                          cur === inst.instanceId
+                                                            ? null
+                                                            : inst.instanceId
+                                                      )
+                                                    }
+                                                    className={`rounded p-1 transition-colors ${
+                                                      isExpanded
+                                                        ? "bg-[var(--sel-bg)] text-[var(--sel-fg)]"
+                                                        : "text-[var(--text-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
+                                                    }`}
+                                                  >
+                                                    <SlidersHorizontal className="h-3.5 w-3.5" />
+                                                  </button>
+                                                  {idx === 0 ? (
+                                                    <button
+                                                      type="button"
+                                                      title={`About ${opt.name}`}
+                                                      onClick={() => {
+                                                        setGuideFocusId(opt.id);
+                                                        setGuideOpen(true);
+                                                        setIndicatorsMenuOpen(false);
+                                                      }}
+                                                      className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
+                                                    >
+                                                      <HelpCircle className="h-3.5 w-3.5" />
+                                                    </button>
+                                                  ) : (
+                                                    <span
+                                                      className="w-[1.375rem]"
+                                                      aria-hidden="true"
+                                                    />
+                                                  )}
+                                                </div>
+                                              </div>
+
+                                              {isExpanded && (
+                                                <div className="mx-2 mb-1.5 mt-0.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2.5">
+                                                  <IndicatorParamsEditor
+                                                    indicator={opt}
+                                                    params={inst.params}
+                                                    availableBars={chartBars.length}
+                                                    barUnit={barUnit}
+                                                    compact
+                                                    onChange={(next) =>
+                                                      updateOverlayInstanceParams(
+                                                        inst.instanceId,
+                                                        next
+                                                      )
+                                                    }
+                                                    onReset={() =>
+                                                      resetOverlayInstanceParams(
+                                                        inst.instanceId
+                                                      )
+                                                    }
+                                                  />
+                                                </div>
+                                              )}
+                                            </div>
+                                          );
+                                        })}
+
+                                        {canAddMore && (
+                                          <div className="pl-8 pr-2 pb-1 pt-0.5">
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                const createdId =
+                                                  addOverlayInstance(opt.id);
+                                                if (createdId) {
+                                                  setExpandedOverlayParamId(
+                                                    createdId
+                                                  );
+                                                }
+                                              }}
+                                              className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[0.6875rem] font-medium text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+                                            >
+                                              <Plus className="h-3 w-3" />
+                                              <span>Add {nextSeqName}</span>
+                                            </button>
+                                          </div>
                                         )}
+                                      </div>
+                                    );
+                                  }
+
+                                  const activeInst = instances[0] ?? null;
+                                  const checked = Boolean(activeInst);
+                                  const params =
+                                    activeInst?.params ??
+                                    indicatorParamsMap[opt.id] ??
+                                    {};
+                                  const minBars = getIndicatorMinBars(opt, params);
+                                  const displayName = getIndicatorName(opt, params);
+                                  const needsMore = chartBars.length < minBars;
+                                  const dotColor = getIndicatorSwatch(
+                                    opt,
+                                    theme === "dark"
+                                  );
+                                  const hasParams = Boolean(opt.params?.length);
+                                  const isModified = areIndicatorParamsModified(
+                                    opt,
+                                    params
+                                  );
+                                  const isExpanded =
+                                    expandedOverlayParamId === opt.id;
+
+                                  return (
+                                    <div key={opt.id} className="py-0.5 first:pt-0 last:pb-0">
+                                      <div
+                                        className={`flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-xs transition-colors ${
+                                          checked || isExpanded
+                                            ? "bg-[var(--bg-hover)]"
+                                            : "hover:bg-[var(--bg-hover)]"
+                                        }`}
+                                      >
                                         <button
                                           type="button"
-                                          title={`About ${opt.name}`}
-                                          onClick={() => {
-                                            setGuideFocusId(opt.id);
-                                            setGuideOpen(true);
-                                            setIndicatorsMenuOpen(false);
-                                          }}
-                                          className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
+                                          onClick={() =>
+                                            toggleSingleOverlay(opt.id)
+                                          }
+                                          className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
                                         >
-                                          <HelpCircle className="h-3.5 w-3.5" />
+                                          <span
+                                            className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors ${
+                                              checked
+                                                ? "border-transparent bg-[var(--sel-bg)] text-[var(--sel-fg)]"
+                                                : "border-[var(--border-strong)] bg-[var(--bg-canvas)]"
+                                            }`}
+                                          >
+                                            {checked && <Check className="h-3 w-3" />}
+                                          </span>
+                                          <span className="min-w-0 flex-1">
+                                            <span className="flex items-center gap-1.5 truncate font-medium text-[var(--text-primary)]">
+                                              {dotColor && (
+                                                <span
+                                                  className="h-2 w-2 shrink-0 rounded-full"
+                                                  style={{
+                                                    backgroundColor: dotColor,
+                                                  }}
+                                                />
+                                              )}
+                                              <span className="truncate">
+                                                {displayName}
+                                              </span>
+                                              {isModified && (
+                                                <span className="rounded bg-[var(--bg-muted)] px-1 py-0.5 font-mono text-[0.5625rem] font-semibold uppercase text-[var(--text-secondary)]">
+                                                  Custom
+                                                </span>
+                                              )}
+                                            </span>
+                                            <span className="block text-[0.6875rem] text-[var(--text-muted)]">
+                                              {opt.category}
+                                            </span>
+                                          </span>
                                         </button>
+                                        <div className="flex shrink-0 items-center gap-1">
+                                          {needsMore ? (
+                                            <span className="mr-0.5 rounded bg-[var(--warn-bg)] px-1.5 py-0.5 font-mono text-[0.6875rem] text-[var(--warn)]">
+                                              min {minBars}
+                                              {barUnit}
+                                            </span>
+                                          ) : (
+                                            <span className="mr-0.5 font-mono text-[0.6875rem] text-[var(--bull)]">
+                                              Ready
+                                            </span>
+                                          )}
+                                          {hasParams && (
+                                            <button
+                                              type="button"
+                                              aria-expanded={isExpanded}
+                                              title={`Configure ${displayName} parameters`}
+                                              onClick={() =>
+                                                setExpandedOverlayParamId((cur) =>
+                                                  cur === opt.id ? null : opt.id
+                                                )
+                                              }
+                                              className={`rounded p-1 transition-colors ${
+                                                isExpanded
+                                                  ? "bg-[var(--sel-bg)] text-[var(--sel-fg)]"
+                                                  : isModified
+                                                    ? "bg-[var(--bg-muted)] text-[var(--text-primary)]"
+                                                    : "text-[var(--text-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
+                                              }`}
+                                            >
+                                              <SlidersHorizontal className="h-3.5 w-3.5" />
+                                            </button>
+                                          )}
+                                          <button
+                                            type="button"
+                                            title={`About ${displayName}`}
+                                            onClick={() => {
+                                              setGuideFocusId(opt.id);
+                                              setGuideOpen(true);
+                                              setIndicatorsMenuOpen(false);
+                                            }}
+                                            className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
+                                          >
+                                            <HelpCircle className="h-3.5 w-3.5" />
+                                          </button>
+                                        </div>
                                       </div>
+
+                                      {hasParams && isExpanded && (
+                                        <div className="mx-2 mb-1.5 mt-0.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2.5">
+                                          <IndicatorParamsEditor
+                                            indicator={opt}
+                                            params={params}
+                                            availableBars={chartBars.length}
+                                            barUnit={barUnit}
+                                            compact
+                                            onChange={(next) => {
+                                              if (activeInst) {
+                                                updateOverlayInstanceParams(
+                                                  activeInst.instanceId,
+                                                  next
+                                                );
+                                              } else {
+                                                setIndicatorParams(opt.id, next);
+                                              }
+                                            }}
+                                            onReset={() => {
+                                              if (activeInst) {
+                                                resetOverlayInstanceParams(
+                                                  activeInst.instanceId
+                                                );
+                                              } else {
+                                                resetIndicatorParams(opt.id);
+                                              }
+                                            }}
+                                          />
+                                        </div>
+                                      )}
                                     </div>
                                   );
                                 })}
@@ -728,25 +1106,85 @@ export function BhavcopyWorkspace({ initialTab = "chart" }: { initialTab?: Works
                           )}
                         </div>
 
-                        {/* Custom Oscillator Dropdown */}
-                        <SelectMenu
-                          value={activeOscillatorId}
-                          onChange={setActiveOscillatorId}
-                          prefix="Oscillator:"
-                          ariaLabel="Oscillator pane"
-                          menuWidthClass="w-72"
-                          options={[
-                            { value: "none", label: "Off" },
-                            ...oscillatorOptions.map((opt) => ({
-                              value: opt.id,
-                              label: opt.name,
-                              badge:
-                                chartBars.length < opt.minBars
-                                  ? `min ${opt.minBars}${barUnit}`
-                                  : "Ready",
-                            })),
-                          ]}
-                        />
+                        {/* Custom Oscillator Dropdown + Contextual Parameter Trigger */}
+                        <div ref={oscMenuRef} className="relative flex items-center gap-1">
+                          <SelectMenu
+                            value={activeOscillatorId}
+                            onChange={(nextId) => {
+                              setActiveOscillatorId(nextId);
+                              setOscParamsOpen(false);
+                            }}
+                            prefix="Oscillator:"
+                            ariaLabel="Oscillator pane"
+                            menuWidthClass="w-72"
+                            options={[
+                              { value: "none", label: "Off" },
+                              ...oscillatorOptions.map((opt) => {
+                                const params = indicatorParamsMap[opt.id] ?? {};
+                                const minBars = getIndicatorMinBars(opt, params);
+                                return {
+                                  value: opt.id,
+                                  label: getIndicatorName(opt, params),
+                                  badge:
+                                    chartBars.length < minBars
+                                      ? `min ${minBars}${barUnit}`
+                                      : "Ready",
+                                };
+                              }),
+                            ]}
+                          />
+
+                          {activeOscHasParams && activeOscillator && (
+                            <>
+                              <button
+                                type="button"
+                                aria-expanded={oscParamsOpen}
+                                title={`Configure ${getIndicatorName(
+                                  activeOscillator,
+                                  activeOscParams
+                                )} parameters`}
+                                onClick={() => setOscParamsOpen((v) => !v)}
+                                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md border transition-colors ${
+                                  oscParamsOpen
+                                    ? "border-[var(--border-strong)] bg-[var(--sel-bg)] text-[var(--sel-fg)]"
+                                    : activeOscModified
+                                      ? "border-[var(--border-strong)] bg-[var(--bg-hover)] text-[var(--text-primary)]"
+                                      : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+                                }`}
+                              >
+                                <SlidersHorizontal className="h-3.5 w-3.5" />
+                              </button>
+
+                              {oscParamsOpen && (
+                                <div className="absolute top-9 right-0 z-40 w-64 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 shadow-xl sm:left-0 sm:right-auto">
+                                  <div className="mb-2 flex items-center justify-between border-b border-[var(--border-subtle)] pb-1.5">
+                                    <span className="font-mono text-xs font-semibold text-[var(--text-primary)]">
+                                      {getIndicatorName(
+                                        activeOscillator,
+                                        activeOscParams
+                                      )}
+                                    </span>
+                                    <span className="text-[0.6875rem] text-[var(--text-muted)]">
+                                      Parameters
+                                    </span>
+                                  </div>
+                                  <IndicatorParamsEditor
+                                    indicator={activeOscillator}
+                                    params={activeOscParams}
+                                    availableBars={chartBars.length}
+                                    barUnit={barUnit}
+                                    onChange={(next) =>
+                                      setIndicatorParams(activeOscillator.id, next)
+                                    }
+                                    onReset={() =>
+                                      resetIndicatorParams(activeOscillator.id)
+                                    }
+                                  />
+                                </div>
+                              )}
+                            </>
+                          )}
+                        </div>
                       </>
                     )}
                   </div>
@@ -824,7 +1262,7 @@ export function BhavcopyWorkspace({ initialTab = "chart" }: { initialTab?: Works
                       bars={chartBars}
                       timeframe={effectiveTimeframe}
                       indicators={allIndicators}
-                      activeOverlayIds={activeOverlayIds}
+                      overlayInstances={overlayInstances}
                       activeOscillatorId={activeOscillatorId}
                       levelLines={visibleChartLevels}
                       showVolume={settings.showVolume}
@@ -880,9 +1318,7 @@ export function BhavcopyWorkspace({ initialTab = "chart" }: { initialTab?: Works
         open={guideOpen}
         onClose={() => setGuideOpen(false)}
         availableBars={chartBars.length}
-        activeOverlayIds={activeOverlayIds}
         activeOscillatorId={activeOscillatorId}
-        onToggleOverlay={toggleOverlayId}
         onSelectOscillator={setActiveOscillatorId}
         initialFocusId={guideFocusId}
       />
