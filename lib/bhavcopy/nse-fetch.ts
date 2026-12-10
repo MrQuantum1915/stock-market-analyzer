@@ -55,8 +55,6 @@ export interface FetchRangeOptions {
   skipWeekends?: boolean;
   skipHolidayCheck?: boolean;
   skipDates?: string[];
-  saveToDisk?: boolean;
-  overwriteCache?: boolean;
 }
 
 export interface FetchRangeResult {
@@ -132,22 +130,6 @@ function parseNseHolidayDate(raw: string): string | null {
   const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
   if (iso) return trimmed;
   return null;
-}
-
-async function resolveArchiveDir(): Promise<string> {
-  const candidates = [
-    path.resolve(/*turbopackIgnore: true*/ process.cwd(), "bhavcopy-zips"),
-    path.resolve(/*turbopackIgnore: true*/ process.cwd(), "../bhavcopy-zips"),
-  ];
-  for (const dir of candidates) {
-    try {
-      const st = await fs.stat(/*turbopackIgnore: true*/ dir);
-      if (st.isDirectory()) return dir;
-    } catch {
-      // ignore missing
-    }
-  }
-  return candidates[0];
 }
 
 async function resolvePythonScript(): Promise<string | null> {
@@ -556,9 +538,6 @@ function emptySummary(): Record<FetchDateStatus, number> {
 
 async function fetchPendingViaPython(
   pending: DateArchiveSpec[],
-  archiveDir: string,
-  saveToDisk: boolean,
-  overwriteCache: boolean,
   skipHolidayCheck: boolean
 ): Promise<{
   bundles: BhavcopyBundleInput[];
@@ -567,16 +546,9 @@ async function fetchPendingViaPython(
   const scriptPath = await resolvePythonScript();
   if (!scriptPath) return null;
 
-  let targetDir = archiveDir;
-  let tempDir: string | null = null;
-  if (!saveToDisk) {
-    tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "mb-bhavcopy-"));
-    targetDir = tempDir;
-  } else {
-    await fs
-      .mkdir(/*turbopackIgnore: true*/ targetDir, { recursive: true })
-      .catch(() => {});
-  }
+  // Ephemeral scratch dir for the Python worker only; deleted in finally.
+  // Never store downloaded ZIPs or CSVs on the server.
+  const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "mb-bhavcopy-"));
 
   try {
     const args = [
@@ -584,7 +556,7 @@ async function fetchPendingViaPython(
       "--dates",
       pending.map((p) => p.iso).join(","),
       "--out",
-      targetDir,
+      tempDir,
       "--kind",
       "pr_delivery",
       "--delay",
@@ -593,9 +565,9 @@ async function fetchPendingViaPython(
       "12",
       "--retries",
       "1",
+      "--overwrite",
       "--json",
     ];
-    if (overwriteCache) args.push("--overwrite");
     if (skipHolidayCheck) args.push("--no-holiday-check");
 
     const timeoutMs = Math.min(110_000, 15_000 + pending.length * 7_000);
@@ -636,7 +608,7 @@ async function fetchPendingViaPython(
 
       if (slot.pr && (slot.pr.status === "downloaded" || slot.pr.status === "cached")) {
         const zipPath =
-          slot.pr.path || path.join(/*turbopackIgnore: true*/ targetDir, spec.prFilename);
+          slot.pr.path || path.join(/*turbopackIgnore: true*/ tempDir, spec.prFilename);
         try {
           const buf = await fs.readFile(/*turbopackIgnore: true*/ zipPath);
           files.push(...(await extractPrZipFiles(new Uint8Array(buf))));
@@ -652,7 +624,7 @@ async function fetchPendingViaPython(
       ) {
         const delivPath =
           slot.delivery.path ||
-          path.join(/*turbopackIgnore: true*/ targetDir, spec.deliveryFilename);
+          path.join(/*turbopackIgnore: true*/ tempDir, spec.deliveryFilename);
         try {
           const buf = await fs.readFile(/*turbopackIgnore: true*/ delivPath);
           const text = decodeAndValidateDeliveryCsv(new Uint8Array(buf));
@@ -694,9 +666,7 @@ async function fetchPendingViaPython(
   } catch {
     return null;
   } finally {
-    if (tempDir) {
-      await fs.rm(tempDir, { recursive: true, force: true }).catch(() => {});
-    }
+    await fs.rm(tempDir, { recursive: true, force: true }).catch(() => {});
   }
 }
 
@@ -736,11 +706,8 @@ export async function fetchNseBhavcopyRange(
   const todayIst = getTodayIstIso();
   const skipWeekends = options.skipWeekends ?? true;
   const skipHolidayCheck = options.skipHolidayCheck ?? false;
-  const saveToDisk = options.saveToDisk ?? true;
-  const overwriteCache = options.overwriteCache ?? false;
   const skipSet = new Set(options.skipDates ?? []);
 
-  const archiveDir = await resolveArchiveDir();
   const bundles: BhavcopyBundleInput[] = [];
   const reports: FetchDateReport[] = [];
   const summary = emptySummary();
@@ -779,63 +746,11 @@ export async function fetchNseBhavcopyRange(
       continue;
     }
 
-    if (!overwriteCache) {
-      let cachedPrFiles: RawBhavcopyFile[] | null = null;
-      let cachedDeliveryText: string | null = null;
-
-      try {
-        const prBuf = await fs.readFile(
-          /*turbopackIgnore: true*/ path.join(
-            /*turbopackIgnore: true*/ archiveDir,
-            spec.prFilename
-          )
-        );
-        cachedPrFiles = await extractPrZipFiles(new Uint8Array(prBuf));
-      } catch {
-        cachedPrFiles = null;
-      }
-
-      try {
-        const delivBuf = await fs.readFile(
-          /*turbopackIgnore: true*/ path.join(
-            /*turbopackIgnore: true*/ archiveDir,
-            spec.deliveryFilename
-          )
-        );
-        cachedDeliveryText = decodeAndValidateDeliveryCsv(new Uint8Array(delivBuf));
-      } catch {
-        cachedDeliveryText = null;
-      }
-
-      if (cachedPrFiles && cachedDeliveryText) {
-        bundles.push({
-          folderLabel: spec.stem,
-          files: [
-            ...cachedPrFiles,
-            { name: spec.deliveryFilename, content: cachedDeliveryText },
-          ],
-        });
-        record({
-          tradeDate: iso,
-          filename: spec.prFilename,
-          status: "cached",
-          message: "PR + Delivery (cache)",
-        });
-        continue;
-      }
-    }
-
     pending.push(spec);
   }
 
   if (pending.length > 0) {
-    const pyResult = await fetchPendingViaPython(
-      pending,
-      archiveDir,
-      saveToDisk,
-      overwriteCache,
-      skipHolidayCheck
-    );
+    const pyResult = await fetchPendingViaPython(pending, skipHolidayCheck);
 
     if (pyResult) {
       bundles.push(...pyResult.bundles);
@@ -878,81 +793,40 @@ export async function fetchNseBhavcopyRange(
           let prStatus: FetchDateStatus | null = null;
           let prError = "";
 
-          // Check cache for PR zip first before hitting NSE
-          const localPrPath = path.join(
-            /*turbopackIgnore: true*/ archiveDir,
-            item.prFilename
-          );
-          if (!overwriteCache) {
+          // Fetch PR zip in memory (never stored on server)
+          const prRes = await client.getArchive(item.prUrl);
+          if (prRes.status === 200) {
             try {
-              const cachedPr = await fs.readFile(/*turbopackIgnore: true*/ localPrPath);
-              files.push(...(await extractPrZipFiles(new Uint8Array(cachedPr))));
-              prStatus = "cached";
-            } catch {
-              prStatus = null;
-            }
-          }
-
-          if (!prStatus) {
-            const prRes = await client.getArchive(item.prUrl);
-            if (prRes.status === 200) {
-              try {
-                files.push(...(await extractPrZipFiles(prRes.body)));
-                prStatus = "downloaded";
-                consecutiveBlocks = 0;
-                if (saveToDisk) {
-                  await fs
-                    .mkdir(/*turbopackIgnore: true*/ archiveDir, { recursive: true })
-                    .then(() =>
-                      fs.writeFile(/*turbopackIgnore: true*/ localPrPath, prRes.body)
-                    )
-                    .catch(() => {});
-                }
-              } catch (err) {
-                prStatus = "failed";
-                prError =
-                  err instanceof Error ? err.message : "Invalid PR ZIP archive";
-              }
-            } else if (prRes.status === 404) {
-              prStatus = "not_found";
+              files.push(...(await extractPrZipFiles(prRes.body)));
+              prStatus = "downloaded";
               consecutiveBlocks = 0;
-            } else {
+            } catch (err) {
               prStatus = "failed";
-              prError = prRes.error ?? `HTTP ${prRes.status}`;
-              if (
-                prRes.status === 401 ||
-                prRes.status === 403 ||
-                prRes.status === 429
-              ) {
-                consecutiveBlocks += 1;
-                if (consecutiveBlocks >= 2) {
-                  abortedReason =
-                    "Stopped early due to repeated NSE rate-limit/block responses";
-                }
+              prError =
+                err instanceof Error ? err.message : "Invalid PR ZIP archive";
+            }
+          } else if (prRes.status === 404) {
+            prStatus = "not_found";
+            consecutiveBlocks = 0;
+          } else {
+            prStatus = "failed";
+            prError = prRes.error ?? `HTTP ${prRes.status}`;
+            if (
+              prRes.status === 401 ||
+              prRes.status === 403 ||
+              prRes.status === 429
+            ) {
+              consecutiveBlocks += 1;
+              if (consecutiveBlocks >= 2) {
+                abortedReason =
+                  "Stopped early due to repeated NSE rate-limit/block responses";
               }
             }
           }
 
-          // Fetch delivery CSV if not aborted
+          // Fetch delivery CSV in memory if not aborted
           let delivOk = false;
-          const localDelivPath = path.join(
-            /*turbopackIgnore: true*/ archiveDir,
-            item.deliveryFilename
-          );
-          if (!overwriteCache) {
-            try {
-              const cachedDeliv = await fs.readFile(
-                /*turbopackIgnore: true*/ localDelivPath
-              );
-              const text = decodeAndValidateDeliveryCsv(new Uint8Array(cachedDeliv));
-              files.push({ name: item.deliveryFilename, content: text });
-              delivOk = true;
-            } catch {
-              delivOk = false;
-            }
-          }
-
-          if (!delivOk && !abortedReason) {
+          if (!abortedReason) {
             const delivRes = await client.getArchive(
               item.deliveryUrl,
               "text/csv,text/plain,*/*;q=0.8"
@@ -962,17 +836,6 @@ export async function fetchNseBhavcopyRange(
                 const text = decodeAndValidateDeliveryCsv(delivRes.body);
                 files.push({ name: item.deliveryFilename, content: text });
                 delivOk = true;
-                if (saveToDisk) {
-                  await fs
-                    .mkdir(/*turbopackIgnore: true*/ archiveDir, { recursive: true })
-                    .then(() =>
-                      fs.writeFile(
-                        /*turbopackIgnore: true*/ localDelivPath,
-                        delivRes.body
-                      )
-                    )
-                    .catch(() => {});
-                }
               } catch {
                 delivOk = false;
               }
@@ -981,12 +844,11 @@ export async function fetchNseBhavcopyRange(
 
           if (files.length > 0) {
             bundles.push({ folderLabel: item.stem, files });
-            const isDownloaded = prStatus === "downloaded" || !prStatus;
-            const prOk = prStatus === "downloaded" || prStatus === "cached";
+            const prOk = prStatus === "downloaded";
             record({
               tradeDate: item.iso,
               filename: prOk ? item.prFilename : item.deliveryFilename,
-              status: isDownloaded ? "downloaded" : "cached",
+              status: "downloaded",
               message:
                 prOk && delivOk
                   ? "PR + Delivery"

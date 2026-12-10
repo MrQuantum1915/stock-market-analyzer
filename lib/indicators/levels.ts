@@ -29,6 +29,9 @@ export interface PriceLevel {
 
 export interface PivotLevelsSummary {
   refDate: string;
+  refHigh: number;
+  refLow: number;
+  refClose: number;
   p: number;
   bc: number;
   tc: number;
@@ -48,6 +51,7 @@ export interface ComputedLevelsReport {
   barCount: number;
   swingAvailable: boolean;
   minBarsForSwing: number;
+  atr: number;
   tolerance: number;
   pivots: PivotLevelsSummary | null;
   swingResistances: PriceLevel[];
@@ -119,6 +123,9 @@ export function computeFloorPivots(bars: OhlcBar[]): PivotLevelsSummary | null {
 
   return {
     refDate: ref.label ?? ref.time,
+    refHigh: roundPrice(h),
+    refLow: roundPrice(l),
+    refClose: roundPrice(c),
     p: roundPrice(p),
     bc: roundPrice(bc),
     tc: roundPrice(tc),
@@ -587,6 +594,7 @@ export function computePriceLevels(
     barCount: bars.length,
     swingAvailable: bars.length >= MIN_BARS_FOR_SWING,
     minBarsForSwing: MIN_BARS_FOR_SWING,
+    atr: roundPrice(atr),
     tolerance: roundPrice(tolerance),
     pivots,
     swingResistances: swing.resistances,

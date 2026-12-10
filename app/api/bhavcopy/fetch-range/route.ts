@@ -9,8 +9,6 @@ interface FetchRangeRequestBody {
   skipWeekends?: unknown;
   skipHolidayCheck?: unknown;
   skipDates?: unknown;
-  saveToDisk?: unknown;
-  overwriteCache?: unknown;
 }
 
 let inFlightFetch = false;
@@ -59,10 +57,6 @@ export async function POST(request: Request) {
           ? body.skipHolidayCheck
           : false,
       skipDates,
-      saveToDisk:
-        typeof body.saveToDisk === "boolean" ? body.saveToDisk : true,
-      overwriteCache:
-        typeof body.overwriteCache === "boolean" ? body.overwriteCache : false,
     });
 
     return NextResponse.json(result);

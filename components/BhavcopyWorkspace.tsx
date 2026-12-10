@@ -25,6 +25,7 @@ import {
 import { fmtCr, fmtPct, fmtPrice } from "@/lib/format";
 import { CandlestickChart } from "./CandlestickChart";
 import { IndicatorGuideModal } from "./IndicatorGuideModal";
+import { LevelsGuideModal } from "./LevelsGuideModal";
 import { LevelsPanel } from "./LevelsPanel";
 import { SelectMenu } from "./SelectMenu";
 import { MarketCandleStrip } from "./MarketCandleStrip";
@@ -73,6 +74,7 @@ export function BhavcopyWorkspace({ initialTab = "chart" }: { initialTab?: Works
   const [settingsMenuOpen, setSettingsMenuOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [guideFocusId, setGuideFocusId] = useState<string | null>(null);
+  const [levelsGuideOpen, setLevelsGuideOpen] = useState(false);
   const [levelsOpen, setLevelsOpen] = useState(true);
   const [activeLevelGroups, setActiveLevelGroups] = useState<LevelGroupId[]>([
     "swing_r",
@@ -838,6 +840,7 @@ export function BhavcopyWorkspace({ initialTab = "chart" }: { initialTab?: Works
                         }
                         activeGroups={activeLevelGroups}
                         onToggleGroup={toggleLevelGroup}
+                        onOpenGuide={() => setLevelsGuideOpen(true)}
                         onClose={() => setLevelsOpen(false)}
                       />
                     )}
@@ -882,6 +885,14 @@ export function BhavcopyWorkspace({ initialTab = "chart" }: { initialTab?: Works
         onToggleOverlay={toggleOverlayId}
         onSelectOscillator={setActiveOscillatorId}
         initialFocusId={guideFocusId}
+      />
+
+      <LevelsGuideModal
+        open={levelsGuideOpen}
+        onClose={() => setLevelsGuideOpen(false)}
+        symbol={selectedSecurity?.symbol ?? "Security"}
+        timeframe={effectiveTimeframe}
+        report={levelsReport}
       />
     </div>
   );
